@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hof-Planer</title>
-<meta name="claude:search" content="Ein persönlicher Ackerbau-Planer: Schläge anlegen, die Stickstoff-Düngebedarfsermittlung nach Düngeverordnung sowie den Phosphor- und Kalibedarf je Schlag rechnen und Deckungsbeiträge je Hektar und je Schlag ermitteln. Grüne und weizengelbe Oberfläche mit Schlagtabelle, Rechenweg und Balken für den Deckungsbeitrag. Ähnlich einer Ackerschlagkartei oder einem Düngeplaner.">
+<meta name="claude:search" content="Ein persönlicher Ackerbau-Planer: Schläge anlegen, die Stickstoff-Düngebedarfsermittlung nach Düngeverordnung sowie den Phosphor- und Kalibedarf je Schlag rechnen und Deckungsbeiträge je Hektar und je Schlag ermitteln, dazu Mineraldünger-Gaben, Spritzungen und Bodenproben je Schlag erfassen. Grüne und weizengelbe Oberfläche mit Schlagtabelle, Rechenweg und Balken für den Deckungsbeitrag. Ähnlich einer Ackerschlagkartei oder einem Düngeplaner.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -79,6 +79,10 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15p
 .warn{background:light-dark(#fde8e6,#3b1c1a);color:var(--neg);padding:10px 12px;border-radius:8px;font-size:15px;margin-top:10px}
 .org{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,1fr)) 44px;gap:8px;align-items:end;margin-bottom:8px}
 @media(max-width:700px){.org{grid-template-columns:repeat(2,minmax(0,1fr))}.org .x{grid-column:span 2}}
+.lrow.c3{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) 44px}
+.lrow.c4{grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) repeat(2,minmax(0,1fr)) 44px}
+.lrow.c8{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.lrow.c3,.lrow.c4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .org button{padding:0;min-width:44px}
 .ed-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
 .res{display:flex;flex-wrap:wrap;gap:24px;margin:6px 0 4px}
@@ -121,9 +125,13 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15p
  <section class="card" id="imp" hidden></section>
  <section class="card" id="editor" hidden></section>
  <section class="card">
-  <h2>Preise für Mineraldünger</h2>
+  <h2>Mineraldünger und Preise</h2>
+  <h3>Deine Mineraldünger</h3>
+  <div id="dliste"></div>
+  <button data-act="dneu" style="margin:10px 0 20px">+ Dünger</button>
+  <h3>Reinnährstoffpreise für die Schätzung</h3>
   <div class="form" id="preise"></div>
-  <p class="note">Reinnährstoffpreise, z.&nbsp;B. KAS 27&nbsp;% bei 34&nbsp;€/dt ergibt 34 / 27 = 1,26&nbsp;€ je kg N. Gilt für alle Schläge.</p>
+  <p class="note">Reinnährstoffpreise, z.&nbsp;B. KAS 27&nbsp;% bei 34&nbsp;€/dt ergibt 34 / 27 = 1,26&nbsp;€ je kg N. Gilt für Schläge, für die noch keine Gaben geplant sind.</p>
  </section>
  <section class="card" id="sich">
   <h2>Sicherung</h2>
@@ -168,7 +176,22 @@ const eur=x=>f0(x)+' €';
 const kul=k=>KUL.find(c=>c.k===k)||KUL[0];
 const thisYear=new Date().getFullYear()+(new Date().getMonth()>7?1:0);
 
-let S={},P={pN:1.2,pP:1.1,pK:.7},sel=null,tab='n',live=false;
+const DEF_D=[
+ {id:'kas',name:'KAS 27 %',n:27,p:0,k:0,s:0,preis:34},
+ {id:'hst',name:'Harnstoff 46 %',n:46,p:0,k:0,s:0,preis:48},
+ {id:'ass',name:'ASS 26 N + 13 S',n:26,p:0,k:0,s:13,preis:38},
+ {id:'ahl',name:'AHL 28 %',n:28,p:0,k:0,s:0,preis:30},
+ {id:'ssa',name:'SSA 21 N + 24 S',n:21,p:0,k:0,s:24,preis:30},
+ {id:'pia',name:'Piamon 33 N + 12 S',n:33,p:0,k:0,s:12,preis:45},
+ {id:'dap',name:'DAP 18/46',n:18,p:46,k:0,s:0,preis:65},
+ {id:'tsp',name:'Triple-Superphosphat 46 %',n:0,p:46,k:0,s:0,preis:55},
+ {id:'k40',name:'40er Kali (Korn-Kali)',n:0,p:0,k:40,s:5,preis:35},
+ {id:'k60',name:'60er Kali',n:0,p:0,k:60,s:0,preis:42},
+ {id:'npk',name:'NPK 15-15-15',n:15,p:15,k:15,s:0,preis:50}];
+const today=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+const DL=()=>Array.isArray(P.duenger)?P.duenger:DEF_D;
+const dueng=id=>DL().find(x=>x.id===id)||{name:'(gelöschter Dünger)',n:0,p:0,k:0,s:0,preis:0};
+let S={},P={pN:1.2,pP:1.1,pK:.7,duenger:JSON.parse(JSON.stringify(DEF_D))},sel=null,tab='n',live=false;
 let jahr=thisYear;
 try{jahr=+localStorage.getItem('hp-jahr')||thisYear}catch(e){}
 
@@ -191,12 +214,18 @@ function calc(s){
  const e=num(s.ertrag);
  const pB=e*(c.p+(s.stroh?c.ps:0))*KL[s.pk],kB=e*(c.kk+(s.stroh?c.ks:0))*KL[s.kk];
  const minP=Math.max(0,pB-oP),minK=Math.max(0,kB-oK);
- const dung=minN*P.pN+minP*P.pP+minK*P.pK;
+
+ let mN=0,mP=0,mK=0,mS=0,mKost=0;
+ for(const g of s.min||[]){const d=dueng(g.d),kg=num(g.m);mN+=kg*num(d.n)/100;mP+=kg*num(d.p)/100;mK+=kg*num(d.k)/100;mS+=kg*num(d.s)/100;mKost+=kg/100*num(d.preis)}
+ const hasMin=(s.min||[]).length>0;
+ const dung=hasMin?mKost:minN*P.pN+minP*P.pP+minK*P.pK;
  const leist=e*num(s.preis)+num(s.neben);
  const k=s.k||{};
- const direkt=num(k.saat)+num(k.psm)+num(k.org)+num(k.tr)+num(k.vers)+num(k.sonst)+dung;
+
+ let psmK=0;for(const x of s.psm||[])psmK+=num(x.m)*num(x.preis);const hasPsm=(s.psm||[]).length>0,psm=hasPsm?psmK:num(k.psm);
+ const direkt=num(k.saat)+psm+num(k.org)+num(k.tr)+num(k.vers)+num(k.sonst)+dung;
  const db1=leist-direkt,db2=db1-num(k.masch)-num(k.lohn);
- return {c,zu,vf,zf,hum,ovj,roh,rot,bed,oN,oA,oP,oK,minN,pB,kB,minP,minK,dung,leist,direkt,db1,db2,diff};
+ return {mN,mP,mK,mS,mKost,hasMin,psm,hasPsm,c,zu,vf,zf,hum,ovj,roh,rot,bed,oN,oA,oP,oK,minN,pB,kB,minP,minK,dung,leist,direkt,db1,db2,diff};
 }
 
 const listJ=()=>Object.entries(S).filter(([,s])=>+s.jahr===+jahr).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'de'));
@@ -224,7 +253,13 @@ function renderAll(){
  renderPreise();
 }
 
+function renderDL(force){
+ const el=$('#dliste');if(!force&&el.contains(document.activeElement))return;
+ const c=(i,f,v,w)=>`<td><input ${f==='name'?'':'type="number" step="any" inputmode="decimal"'} data-dp="${f}" value="${esc(v)}" aria-label="${f}" style="min-width:${w}"></td>`;
+ el.innerHTML=`<div class="scroll"><table><thead><tr><th>Name</th><th>% N</th><th>% P₂O₅</th><th>% K₂O</th><th>% S</th><th>€/dt</th><th></th></tr></thead><tbody>${DL().map((d,i)=>`<tr data-di="${i}" style="cursor:default">${c(i,'name',d.name,'11em')}${c(i,'n',d.n,'4.5em')}${c(i,'p',d.p,'4.5em')}${c(i,'k',d.k,'4.5em')}${c(i,'s',d.s,'4.5em')}${c(i,'preis',d.preis,'5em')}<td><button class="del" data-act="ddel" aria-label="Dünger löschen">✕</button></td></tr>`).join('')}</tbody></table></div>`;
+}
 function renderPreise(){
+ renderDL();
  if($('#preise').contains(document.activeElement))return;
  $('#preise').innerHTML=[['pN','€ je kg N'],['pP','€ je kg P₂O₅'],['pK','€ je kg K₂O']].map(([k,l])=>`<label>${l}<input type="number" step="0.01" inputmode="decimal" data-p="${k}" value="${esc(P[k])}"></label>`).join('');
 }
@@ -232,6 +267,9 @@ function renderPreise(){
 const inp=(f,l,v,t='number',x='')=>`<label>${l}<input type="${t}" ${t==='number'?'step="any" inputmode="decimal"':''} data-f="${f}" value="${esc(v)}" ${x}></label>`;
 const sl=(f,l,opts,v)=>`<label>${l}<select data-f="${f}">${opts.map(o=>`<option value="${esc(o[0])}" ${String(o[0])===String(v)?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
 
+const li=(x,l,v,t='number')=>`<label>${l}<input type="${t}" ${t==='number'?'step="any" inputmode="decimal"':''} data-x="${x}" value="${esc(v??'')}"></label>`;
+const lrow=(L,i,c,cells)=>`<div class="org lrow ${c}" data-l="${L}" data-i="${i}">${cells}<button class="x del" data-act="ldel" aria-label="Eintrag entfernen">✕</button></div>`;
+function psmNamen(){const M={};for(const t of Object.values(S))for(const x of t.psm||[])if(x.mittel&&num(x.preis))M[x.mittel]=x.preis;return M}
 function renderEditor(){
  const s=S[sel];if(!s){$('#editor').hidden=true;return}
  const e=$('#editor');e.hidden=false;
@@ -258,12 +296,28 @@ function renderEditor(){
    <button class="x del" data-act="orgdel" aria-label="Gabe entfernen">✕</button></div>`).join('')}</div>
   <button data-act="orgneu">+ Organische Gabe</button>
   <p class="note">Gehalte sind Richtwerte, nimm wenn möglich deine Laboranalyse. Wirksamkeit = Mindestwirksamkeit im Jahr des Aufbringens (DüV Anlage 3).</p>
+  <h3 style="margin-top:20px">Mineraldünger-Gaben</h3>
+  ${(s.min||[]).map((g,i)=>lrow('min',i,'c3',`<label>Dünger<select data-x="d">${DL().map(d=>`<option value="${esc(d.id)}" ${d.id===g.d?'selected':''}>${esc(d.name)}</option>`).join('')}${DL().some(d=>d.id===g.d)?'':'<option selected>(gelöscht)</option>'}</select></label>${li('m','Menge (kg/ha)',g.m)}${li('dat','Datum / Termin',g.dat,'date')}`)).join('')}
+  <button data-act="lneu" data-l="min">+ Mineraldünger-Gabe</button>
+  <p class="note">Sobald Gaben eingetragen sind, rechnet der Deckungsbeitrag mit deren echten Kosten. Deine Dünger und Preise pflegst du unten unter „Mineraldünger und Preise“.</p>
   <h3 style="margin-top:20px">Phosphor und Kali</h3>
   <div class="form">
    ${sl('pk','Gehaltsklasse P',Object.keys(KL).map(k=>[k,k]),s.pk)}
    ${sl('kk','Gehaltsklasse K',Object.keys(KL).map(k=>[k,k]),s.kk)}
    <label class="chk"><input type="checkbox" data-f="stroh" ${s.stroh?'checked':''}>Stroh / Nebenprodukt wird abgefahren</label>
   </div>`;
+ }else if(tab==='p'){
+  const M=psmNamen();
+  body=`<h3>Spritzungen</h3>
+  ${(s.psm||[]).map((x,i)=>lrow('psm',i,'c4',`${li('dat','Datum',x.dat,'date')}<label>Mittel<input data-x="mittel" list="psmListe" value="${esc(x.mittel)}"></label>${li('m','Menge (l bzw. kg/ha)',x.m)}${li('preis','Preis (€/l bzw. kg)',x.preis)}`)).join('')}
+  <datalist id="psmListe">${Object.keys(M).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <button data-act="lneu" data-l="psm">+ Spritzung</button>
+  <p class="note">Kennst du ein Mittel schon von einem anderen Schlag, wird der Preis übernommen. Sobald Spritzungen eingetragen sind, rechnet der Deckungsbeitrag mit deren Kosten statt mit dem Pauschalwert.</p>`;
+ }else if(tab==='m'){
+  body=`<h3>Bodenproben und Messwerte</h3>
+  ${(s.mess||[]).map((x,i)=>lrow('mess',i,'c8',`${li('dat','Datum',x.dat,'date')}${li('nmin','Nmin (kg N/ha)',x.nmin)}${li('ph','pH',x.ph)}${li('humus','Humus (%)',x.humus)}${li('p','P₂O₅ (mg/100 g)',x.p)}${li('k','K₂O (mg/100 g)',x.k)}${li('mg','MgO (mg/100 g)',x.mg)}<label>Notiz<input data-x="notiz" value="${esc(x.notiz)}"></label>`)).join('')}
+  <button data-act="lneu" data-l="mess">+ Messwert / Bodenprobe</button>
+  <p class="note">Nmin und Humus gehen direkt in die N-Düngebedarfsermittlung. Die Gehaltsklassen für P und K stellst du in der Düngeplanung passend zu deinem Laborbefund ein.</p>`;
  }else{
   body=`<div class="form">
    ${inp('ertrag','Ertrag (dt/ha)',s.ertrag)}
@@ -271,7 +325,7 @@ function renderEditor(){
    ${inp('neben','Nebenleistung, z.B. Stroh (€/ha)',s.neben)}
    ${KOST.map(([k,l])=>`<label>${l} (€/ha)<input type="number" step="any" inputmode="decimal" data-k="${k}" value="${esc((s.k||{})[k]??0)}"></label>`).join('')}
   </div>
-  <p class="note">Düngerkosten kommen automatisch aus der Düngeplanung (Mineral-N, P₂O₅, K₂O × Preise unten). Vorbelegte Preise und Kosten sind Beispielwerte.</p>`;
+  <p class="note">Düngerkosten kommen automatisch aus der Düngeplanung, Pflanzenschutzkosten aus den Spritzungen, sobald welche eingetragen sind. Sonst gilt der Pauschalwert. Vorbelegte Preise und Kosten sind Beispielwerte.</p>`;
  }
  e.innerHTML=`<div class="ed-head"><h2 style="margin:0">${esc(s.name)} · ${esc(c.n)}</h2>
   <div class="tools"><button data-act="dup">Ins Folgejahr kopieren</button><button class="del" data-act="del">Löschen</button><button data-act="zu">Schließen</button></div></div>
@@ -281,17 +335,25 @@ function renderEditor(){
    ${sl('kultur','Kultur',KUL.map(k=>[k.k,k.n]),s.kultur)}
    ${inp('jahr','Erntejahr',s.jahr)}
   </div>
-  <div class="tabs" role="tablist"><button role="tab" aria-selected="${tab==='n'}" data-tab="n">Düngeplanung</button><button role="tab" aria-selected="${tab==='d'}" data-tab="d">Deckungsbeitrag</button></div>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="${tab==='n'}" data-tab="n">Düngeplanung</button><button role="tab" aria-selected="${tab==='p'}" data-tab="p">Pflanzenschutz</button><button role="tab" aria-selected="${tab==='m'}" data-tab="m">Messwerte</button><button role="tab" aria-selected="${tab==='d'}" data-tab="d">Deckungsbeitrag</button></div>
   <div class="grid2"><div>${body}</div><div id="calc"></div></div>`;
  renderCalc();
 }
 
+function calcPM(s,r,row,sg){
+ if(tab==='p'){const L=s.psm||[];return `<div class="res"><div><b>${eur(r.psm)}</b><span>Pflanzenschutz je ha${r.hasPsm?'':' (pauschal)'}</span></div><div><b>${eur(r.psm*num(s.ha))}</b><span>für ${f1(num(s.ha))} ha</span></div></div>
+  <table class="calc"><tbody>${L.map(x=>row(`${esc(x.dat?new Date(x.dat+'T12:00').toLocaleDateString('de-DE'):'ohne Datum')} · ${esc(x.mittel||'Mittel?')} · ${f1(num(x.m))}`,eur(num(x.m)*num(x.preis)))).join('')}${L.length?row('Summe je ha',eur(r.psm),'sum'):''}</tbody></table>`}
+ const L=[...(s.mess||[])].sort((a,b)=>String(b.dat).localeCompare(String(a.dat)));const x=L[0];
+ return x?`<div class="res"><div><b>${f0(num(s.nmin))}</b><span>kg Nmin in der Rechnung</span></div><div><b>${esc(x.ph||'–')}</b><span>pH (letzte Probe)</span></div></div>
+  <table class="calc"><tbody>${row('Letzte Probe',esc(x.dat?new Date(x.dat+'T12:00').toLocaleDateString('de-DE'):'–'))}${x.humus!==''&&x.humus!=null?row('Humus',f1(num(x.humus))+' %'+(num(x.humus)>4?' → −20 kg N':'')):''}${x.p?row('P₂O₅',esc(x.p)+' mg/100 g · Klasse '+esc(s.pk)):''}${x.k?row('K₂O',esc(x.k)+' mg/100 g · Klasse '+esc(s.kk)):''}${x.mg?row('MgO',esc(x.mg)+' mg/100 g'):''}${row('Proben gesamt',L.length)}</tbody></table>`:'<p class="note">Noch keine Messwerte für diesen Schlag.</p>';
+}
 function renderCalc(){
  const s=S[sel];if(!s||!$('#calc'))return;const r=calc(s),h=num(s.ha);
  const row=(l,v,cl='')=>`<tr class="${cl}"><td>${l}</td><td class="n">${v}</td></tr>`;
  const sg=x=>(x>0?'+':x<0?'−':'')+f0(Math.abs(x));
  let html;
- if(tab==='n'){
+ if(tab==='p'||tab==='m'){html=calcPM(s,r,row,sg)}
+ else if(tab==='n'){
   html=`<div class="res"><div><b>${f0(r.minN)}</b><span>kg N/ha mineralisch</span></div><div><b>${f0(r.minP)}</b><span>kg P₂O₅/ha</span></div><div><b>${f0(r.minK)}</b><span>kg K₂O/ha</span></div></div>
   <table class="calc"><tbody>
   ${row(`N-Bedarfswert bei ${f0(r.c.ref)} dt/ha`,f0(r.c.bed))}
@@ -306,9 +368,11 @@ function renderCalc(){
   ${r.oA?row(`Anrechenbarer N organisch (von ${f0(r.oN)} ges.)`,sg(-r.oA)):''}
   ${row('Mineral-N je ha',f0(r.minN)+' kg','sum')}
   ${row(`Mineral-N für ${f1(h)} ha`,f0(r.minN*h)+' kg')}
+  ${r.hasMin?row(`Geplant mit ${(s.min||[]).length} Gabe(n): N`,f0(r.mN)+' kg','sub')+row('Noch offen N',f0(r.minN-r.mN)+' kg')+row('Geplant P₂O₅ / K₂O / S',`${f0(r.mP)} / ${f0(r.mK)} / ${f0(r.mS)} kg`)+row('Kosten Mineraldünger je ha',eur(r.mKost)):''}
   ${row(`P₂O₅ Entzug × Klasse ${esc(s.pk)} (${f0(r.pB)}) − org. ${f0(r.oP)}`,f0(r.minP)+' kg')}
   ${row(`K₂O Entzug × Klasse ${esc(s.kk)} (${f0(r.kB)}) − org. ${f0(r.oK)}`,f0(r.minK)+' kg')}
   </tbody></table>
+  ${r.hasMin&&r.mN>r.minN+0.5?`<div class="warn">Die geplanten Gaben bringen ${f0(r.mN-r.minN)} kg N/ha mehr als der Düngebedarf zulässt.</div>`:''}
   ${r.oN>170?`<div class="warn">${f0(r.oN)} kg N/ha aus organischen Düngern auf diesem Schlag. Die Obergrenze von 170 kg N/ha gilt im Betriebsdurchschnitt, prüf das für den ganzen Betrieb.</div>`:''}
   ${r.oA>r.bed?`<div class="warn">Der anrechenbare organische N (${f0(r.oA)} kg) liegt über dem Düngebedarf (${f0(r.bed)} kg). Mehr als der Bedarf darf nicht gedüngt werden.</div>`:''}`;
  }else{
@@ -319,9 +383,9 @@ function renderCalc(){
   ${num(s.neben)?row('Nebenleistung',eur(num(s.neben))):''}
   ${row('Leistung',eur(r.leist),'sub')}
   ${row('Saatgut',sg(-num(k.saat)))}
-  ${row(`Mineraldünger (${f0(r.minN)} N, ${f0(r.minP)} P₂O₅, ${f0(r.minK)} K₂O)`,sg(-r.dung))}
+  ${row(r.hasMin?`Mineraldünger (${(s.min||[]).length} Gaben)`:`Mineraldünger (${f0(r.minN)} N, ${f0(r.minP)} P₂O₅, ${f0(r.minK)} K₂O)`,sg(-r.dung))}
   ${num(k.org)?row('Org. Dünger',sg(-num(k.org))):''}
-  ${row('Pflanzenschutz',sg(-num(k.psm)))}
+  ${row(r.hasPsm?`Pflanzenschutz (${(s.psm||[]).length} Spritzungen)`:'Pflanzenschutz (pauschal)',sg(-r.psm))}
   ${num(k.tr)?row('Trocknung / Aufbereitung',sg(-num(k.tr))):''}
   ${num(k.vers)?row('Hagelversicherung',sg(-num(k.vers))):''}
   ${num(k.sonst)?row('Sonstige',sg(-num(k.sonst))):''}
@@ -351,10 +415,15 @@ function change(){renderCalc();const ed=document.activeElement;renderAll();if(ed
 
 document.addEventListener('input',ev=>{
  const t=ev.target;
+ if(t.dataset.dp){const i=+t.closest('[data-di]').dataset.di;P.duenger=DL().map((d,j)=>j===i?Object.assign({},d,{[t.dataset.dp]:t.dataset.dp==='name'?t.value:num(t.value)}):d);save('preise');renderCalc();renderAll();return}
  if(t.dataset.p){P[t.dataset.p]=num(t.value);save('preise');renderCalc();renderAll();return}
  const s=S[sel];if(!s)return;
  if(t.dataset.f&&t.dataset.f!=='jahr'&&t.type!=='checkbox'&&t.tagName==='INPUT'){const f=t.dataset.f;s[f]=t.type==='number'?t.value:t.value;if(f==='name'){$('#editor h2').textContent=s.name+' · '+kul(s.kultur).n}change()}
  else if(t.dataset.k){s.k=Object.assign({},s.k,{[t.dataset.k]:t.value});change()}
+ else if(t.dataset.x){const r=t.closest('[data-l]'),L=r.dataset.l,i=+r.dataset.i,x=t.dataset.x;s[L]=s[L].map((o,j)=>j===i?Object.assign({},o,{[x]:t.value}):o);
+  if(L==='mess'&&t.value!==''){if(x==='nmin')s.nmin=t.value;if(x==='humus')s.humus=num(t.value)>4}
+  if(L==='psm'&&x==='mittel'&&!num(s.psm[i].preis)){const pr=psmNamen()[t.value];if(pr){s.psm[i].preis=pr;const pi=r.querySelector('[data-x=preis]');if(pi)pi.value=pr}}
+  change()}
  else if(t.dataset.o&&t.tagName==='INPUT'){const i=+t.closest('.org').dataset.i;s.org[i][t.dataset.o]=t.value;change()}
 });
 document.addEventListener('change',ev=>{
@@ -377,13 +446,17 @@ document.addEventListener('click',ev=>{
  if(b.dataset.act==='imp'){$('#impFile').click();return}
  if(b.dataset.act==='bsp'){add(neuSchlag({name:'Beispiel Hofacker',ha:12.4,kultur:'wwab',ertrag:85,nmin:42,vf:'10a',zf:'0',pk:'C',kk:'B',org:[{a:'rg',m:20,n:4,p:1.7,k:5.5,w:60}]}));return}
  if(b.id==='exp'){exportCSV();return}
+ if(b.dataset.act==='dneu'){P.duenger=[...DL(),{id:'d'+Date.now().toString(36),name:'Neuer Dünger',n:0,p:0,k:0,s:0,preis:0}];save('preise');renderDL(true);return}
+ if(b.dataset.act==='ddel'){const i=+b.closest('[data-di]').dataset.di;P.duenger=DL().filter((_,j)=>j!==i);save('preise');renderDL(true);renderCalc();renderAll();return}
  if(b.dataset.tab){tab=b.dataset.tab;renderEditor();return}
  const s=S[sel];if(!s)return;
  const a=b.dataset.act;
  if(a==='zu'){sel=null;renderAll()}
+ else if(a==='lneu'){const L=b.dataset.l,D={min:{d:'kas',m:200,dat:''},psm:{dat:today(),mittel:'',m:1,preis:''},mess:{dat:today(),nmin:'',ph:'',humus:'',p:'',k:'',mg:'',notiz:''}};s[L]=[...(s[L]||[]),D[L]];renderEditor();change()}
+ else if(a==='ldel'){const r=b.closest('[data-l]'),L=r.dataset.l,i=+r.dataset.i;s[L]=s[L].filter((_,j)=>j!==i);renderEditor();change()}
  else if(a==='orgneu'){const d=ORG.rg;s.org=[...(s.org||[]),{a:'rg',m:20,n:d[2],p:d[3],k:d[4],w:d[5]}];renderEditor();change()}
  else if(a==='orgdel'){const i=+b.closest('.org').dataset.i;s.org=s.org.filter((_,j)=>j!==i);renderEditor();change()}
- else if(a==='dup'){const c=JSON.parse(JSON.stringify(s));c.jahr=+s.jahr+1;c.vf=['wra'].includes(s.kultur)?'10a':'0';c.org=[];c.orgVJ=Math.round(calc(s).oN);jahr=c.jahr;add(c);status('Kopie für '+c.jahr+' angelegt: Kultur und Vorfrucht prüfen')}
+ else if(a==='dup'){const c=JSON.parse(JSON.stringify(s));c.jahr=+s.jahr+1;c.vf=['wra'].includes(s.kultur)?'10a':'0';c.org=[];c.min=[];c.psm=[];c.orgVJ=Math.round(calc(s).oN);jahr=c.jahr;add(c);status('Kopie für '+c.jahr+' angelegt: Kultur und Vorfrucht prüfen')}
  else if(a==='del'){if(b.dataset.sure){const id=sel;delete S[id];sel=null;renderAll();save()}else{b.dataset.sure=1;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Löschen'}},4000)}}
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('tr[data-id]'))open(ev.target.dataset.id)});
@@ -542,7 +615,7 @@ async function ausgabe(name,text,type){
 function laden(raw){
  const d=JSON.parse(raw);if(!d||typeof d.S!=='object')throw new Error('keine Hof-Planer-Sicherung');
  const n={};for(const[id,x]of Object.entries(d.S))if(x&&x.typ==='schlag')n[String(id)]=x;
- return {S:n,P:d.P?{pN:num(d.P.pN),pP:num(d.P.pP),pK:num(d.P.pK)}:P};
+ return {S:n,P:d.P?{pN:num(d.P.pN),pP:num(d.P.pP),pK:num(d.P.pK),duenger:Array.isArray(d.P.duenger)?d.P.duenger:JSON.parse(JSON.stringify(DEF_D))}:P};
 }
 function bakInfo(){let t='';try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)t=Object.keys(d.S||{}).length+' Schläge auf diesem Gerät gespeichert.'}catch(e){}$('#bakInfo').textContent=t}
 $('#bak').onclick=()=>$('#sich').scrollIntoView({block:'start'});
