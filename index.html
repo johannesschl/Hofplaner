@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hof-Planer</title>
+<meta name="claude:search" content="Ein persönlicher Ackerbau-Planer: Schläge anlegen, die Stickstoff-Düngebedarfsermittlung nach Düngeverordnung sowie den Phosphor- und Kalibedarf je Schlag rechnen und Deckungsbeiträge je Hektar und je Schlag ermitteln. Grüne und weizengelbe Oberfläche mit Schlagtabelle, Rechenweg und Balken für den Deckungsbeitrag. Ähnlich einer Ackerschlagkartei oder einem Düngeplaner.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hof-Planer">
+<meta name="theme-color" content="#2f5d2a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f3ea,#121a12);--panel:light-dark(#fff,#1b261b);--ink:light-dark(#1c231a,#ecefe6);--mute:light-dark(#5d6656,#a4ae9c);
+--line:light-dark(#d9d4c4,#334433);--field:light-dark(#2f5d2a,#2f5d2a);--fieldInk:#f3f6ec;--wheat:light-dark(#e2a72e,#e9b649);--soil:light-dark(#7a4b2a,#c98d5f);
+--neg:light-dark(#b3261e,#ff8a80);--pos:light-dark(#2f5d2a,#9fd890)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}
+h1,h2,h3{line-height:1.08;margin:0}
+h1{font-size:clamp(30px,5vw,46px);font-weight:800}
+h2{font-size:clamp(22px,3vw,28px);font-weight:800;margin-bottom:12px}
+h3{font-size:18px;font-weight:800;margin:0 0 8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(clamp(16px,3vw,32px),env(safe-area-inset-right)) 0 max(clamp(16px,3vw,32px),env(safe-area-inset-left))}
+header{background:var(--field);color:var(--fieldInk);padding:calc(22px + env(safe-area-inset-top)) 0 0}
+header .top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+header p{margin:4px 0 0;opacity:.85}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:16px}
+.btnlike,button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+.btnlike{padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600;font-size:16px}
+button.go{background:var(--wheat);color:#1c231a;border-color:transparent}
+button.del{color:var(--neg)}
+button:focus-visible,input:focus-visible,select:focus-visible,tr:focus-visible{outline:3px solid var(--wheat);outline-offset:2px}
+header select,header button:not(.go){background:transparent;color:var(--fieldInk);border-color:#ffffff55}
+header select option{color:#000}
+select,input{min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--field)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px;margin-top:20px;border-top:1px solid #ffffff33}
+.kpi{background:var(--field);padding:14px 4px 18px}
+.kpi b{display:block;font-size:clamp(24px,3.4vw,36px);font-weight:800;line-height:1.1}
+.kpi span{font-size:14px;opacity:.85}
+.kpi.acc b{color:var(--wheat)}
+#status{font-size:14px;opacity:.85}
+main{padding:24px 0 48px}
+section{margin-bottom:32px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:light-dark(#f1eee2,#223122)}
+tr.sel{background:light-dark(#fbefcf,#3a3417)!important}
+.neg{color:var(--neg)}.pos{color:var(--pos)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:22px;background:light-dark(#ebe6d6,#263526);border-radius:4px;position:relative;overflow:hidden}
+.bar .t i{position:absolute;top:0;bottom:0;background:var(--field)}
+.bar .t i.neg{background:var(--neg)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:44px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.tabs button[aria-selected=true]{background:var(--field);color:var(--fieldInk);border-color:var(--field)}
+.calc td{padding:7px 8px}
+.calc tr.sum td{font-weight:800;border-top:2px solid var(--ink);font-size:18px}
+.calc tr.sub td{font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.warn{background:light-dark(#fde8e6,#3b1c1a);color:var(--neg);padding:10px 12px;border-radius:8px;font-size:15px;margin-top:10px}
+.org{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,1fr)) 44px;gap:8px;align-items:end;margin-bottom:8px}
+@media(max-width:700px){.org{grid-template-columns:repeat(2,minmax(0,1fr))}.org .x{grid-column:span 2}}
+.org button{padding:0;min-width:44px}
+.ed-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
+.res{display:flex;flex-wrap:wrap;gap:24px;margin:6px 0 4px}
+.res div b{display:block;font-size:28px;font-weight:800;line-height:1.1}
+.res div span{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar .t i{transition:width .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Hof-Planer</h1><p>Düngeplanung und Deckungsbeiträge, Schlag für Schlag</p></div>
+   <div class="tools">
+    <label style="color:inherit">Erntejahr<select id="jahr"></select></label>
+    <button id="exp">Export CSV</button>
+    <button id="bak">Sicherung</button>
+    <button id="impBtn">Flächen importieren</button><input type="file" id="impFile" accept=".zip,.csv,.dbf,.txt" hidden>
+    <button class="go" id="neu">+ Neuer Schlag</button>
+   </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <p id="status" style="padding:8px 0 12px;margin:0">Verbinde mit deinem Speicher …</p>
+ </div>
+</header>
+<main class="wrap">
+ <section class="grid2">
+  <div class="card">
+   <h2>Schläge</h2>
+   <div id="liste"></div>
+  </div>
+  <div class="card">
+   <h2>Deckungsbeitrag I je ha</h2>
+   <div class="bars" id="bars"></div>
+   <p class="note">Leistung minus Direktkosten. Rot heißt: die Kultur deckt ihre Direktkosten nicht.</p>
+  </div>
+ </section>
+ <section class="card" id="imp" hidden></section>
+ <section class="card" id="editor" hidden></section>
+ <section class="card">
+  <h2>Preise für Mineraldünger</h2>
+  <div class="form" id="preise"></div>
+  <p class="note">Reinnährstoffpreise, z.&nbsp;B. KAS 27&nbsp;% bei 34&nbsp;€/dt ergibt 34 / 27 = 1,26&nbsp;€ je kg N. Gilt für alle Schläge.</p>
+ </section>
+ <section class="card" id="sich">
+  <h2>Sicherung</h2>
+  <p style="margin:0 0 12px">Deine Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung in der Dateien-App oder iCloud, dann gehen sie nicht verloren, wenn das iPad ersetzt oder zurückgesetzt wird.</p>
+  <div class="tools"><button class="go" id="bakSave">Sicherung speichern</button><label for="bakFile" style="display:inline-flex"><span class="btnlike" role="button" tabindex="0">Sicherung laden</span></label><input type="file" id="bakFile" accept=".json,application/json" hidden></div>
+  <p class="note" id="bakInfo"></p>
+ </section>
+ <p class="note">Rechenweg nach Düngeverordnung (DüV 2020, Anlage 4): N-Bedarfswerte, Ertragszu- und -abschläge (max. +40&nbsp;kg), Nmin, Humus über 4&nbsp;%, Vor- und Zwischenfrucht, 10&nbsp;% des organischen N aus dem Vorjahr und −20&nbsp;% im roten Gebiet. P- und K-Entzüge, Nährstoffgehalte der Wirtschaftsdünger sowie vorbelegte Preise und Kosten sind Richtwerte zum Überschreiben. Die Werte deines Landes (z.&nbsp;B. LfL, LWK) und deine eigenen Analysen gehen vor. Kein Ersatz für die amtliche Dokumentation.</p>
+</main>
+<script>
+{
+const KUL=[
+ {k:'wwab',n:'Winterweizen A/B',g:'g',bed:230,ref:80,p:.8,kk:.6,ps:.25,ks:1.1,preis:21,saat:110,psm:220,tr:0},
+ {k:'wwe',n:'Winterweizen E',g:'g',bed:260,ref:80,p:.8,kk:.6,ps:.25,ks:1.1,preis:23,saat:115,psm:230,tr:0},
+ {k:'wwc',n:'Winterweizen C',g:'g',bed:210,ref:80,p:.8,kk:.6,ps:.25,ks:1.1,preis:19,saat:105,psm:210,tr:0},
+ {k:'hw',n:'Hartweizen',g:'g',bed:200,ref:55,p:.8,kk:.6,ps:.25,ks:1.1,preis:28,saat:130,psm:200,tr:0},
+ {k:'wg',n:'Wintergerste',g:'g',bed:180,ref:70,p:.8,kk:.6,ps:.3,ks:1.3,preis:18,saat:100,psm:200,tr:0},
+ {k:'wr',n:'Winterroggen',g:'g',bed:170,ref:70,p:.8,kk:.6,ps:.3,ks:1.6,preis:17,saat:120,psm:160,tr:0},
+ {k:'wt',n:'Wintertriticale',g:'g',bed:190,ref:70,p:.8,kk:.6,ps:.3,ks:1.3,preis:18,saat:95,psm:170,tr:0},
+ {k:'sg',n:'Sommergerste',g:'g',bed:140,ref:50,p:.8,kk:.6,ps:.3,ks:1.3,preis:24,saat:95,psm:140,tr:0},
+ {k:'ha',n:'Hafer',g:'g',bed:130,ref:55,p:.8,kk:.6,ps:.3,ks:1.8,preis:19,saat:85,psm:110,tr:0},
+ {k:'wra',n:'Winterraps',g:'r',bed:200,ref:40,p:1.8,kk:1,ps:.7,ks:3,preis:44,saat:90,psm:260,tr:0},
+ {k:'km',n:'Körnermais',g:'g',bed:200,ref:90,p:.8,kk:.5,ps:.3,ks:2,preis:19,saat:220,psm:130,tr:250},
+ {k:'sm',n:'Silomais',g:'s',bed:200,ref:450,p:.16,kk:.45,ps:0,ks:0,preis:4.5,saat:220,psm:120,tr:0},
+ {k:'zr',n:'Zuckerrübe',g:'z',bed:170,ref:650,p:.1,kk:.25,ps:0,ks:0,preis:4,saat:300,psm:350,tr:0},
+ {k:'ka',n:'Kartoffel',g:'k',bed:180,ref:450,p:.14,kk:.6,ps:0,ks:0,preis:15,saat:900,psm:500,tr:0},
+ {k:'fk',n:'Frühkartoffel',g:'k',bed:220,ref:400,p:.14,kk:.6,ps:0,ks:0,preis:25,saat:1000,psm:450,tr:0},
+ {k:'so',n:'Sonnenblume',g:'g',bed:120,ref:30,p:1.5,kk:2.5,ps:.5,ks:2.5,preis:42,saat:180,psm:120,tr:40},
+ {k:'ol',n:'Öllein',g:'g',bed:100,ref:20,p:1.4,kk:1,ps:.3,ks:1.5,preis:50,saat:90,psm:100,tr:0}];
+const GR={g:{s:10,z:10,a:15},r:{s:5,z:10,a:15},s:{s:50,z:10,a:15},z:{s:100,z:10,a:15},k:{s:50,z:10,a:10}};
+const VF=[['0','Getreide, Mais, Kartoffel, Gemüse ohne Kohl',0],['10a','Raps, Körnerleguminosen, Kohlgemüse',10],['10b','Feldgras',10],['10c','Rotationsbrache ohne Leg., Zuckerrübe ohne Blattbergung',10],['20','Grünland, Dauerbrache, Luzerne, Klee, Kleegras',20]];
+const ZF=[['0','Keine Zwischenfrucht',0],['nla','Nichtleguminose, abgefroren',0],['nlh','Nichtleguminose, Herbsteinarbeitung',0],['nlf','Nichtleguminose, Frühjahrseinarbeitung',20],['la','Leguminose, abgefroren',10],['lh','Leguminose, Herbsteinarbeitung',10],['lf','Leguminose, Frühjahrseinarbeitung',40],['fn','Futterleguminose mit Nutzung',10],['an','Andere Zwischenfrucht mit Nutzung',0]];
+const ORG={rg:['Rindergülle','m³',4,1.7,5.5,60],sg:['Schweinegülle','m³',5,2.5,3,70],gr:['Gärrest flüssig','m³',5,2,5,60],rm:['Rindermist','t',5.5,3,8,25],sm:['Schweinemist','t',7,6,7,30],ht:['Hühnertrockenkot','t',25,20,18,60],x:['Sonstiger org. Dünger','t',0,0,0,50]};
+const KL={A:1.5,B:1.25,C:1,D:.5,E:0};
+const KOST=[['saat','Saatgut'],['psm','Pflanzenschutz'],['org','Org. Dünger (Zukauf/Ausbringung)'],['tr','Trocknung / Aufbereitung'],['vers','Hagelversicherung'],['sonst','Sonstige Direktkosten'],['masch','Variable Maschinenkosten'],['lohn','Lohnarbeit']];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:0};
+const f0=x=>Math.round(x).toLocaleString('de-DE');
+const f1=x=>(Math.round(x*10)/10).toLocaleString('de-DE');
+const eur=x=>f0(x)+' €';
+const kul=k=>KUL.find(c=>c.k===k)||KUL[0];
+const thisYear=new Date().getFullYear()+(new Date().getMonth()>7?1:0);
+
+let S={},P={pN:1.2,pP:1.1,pK:.7},sel=null,tab='n',live=false;
+let jahr=thisYear;
+try{jahr=+localStorage.getItem('hp-jahr')||thisYear}catch(e){}
+
+function neuSchlag(o={}){
+ const c=kul(o.kultur||'wwab');
+ return Object.assign({typ:'schlag',name:'Neuer Schlag',jahr,ha:5,kultur:c.k,ertrag:c.ref,nmin:30,humus:false,rot:false,vf:'0',zf:'0',orgVJ:0,org:[],pk:'C',kk:'C',stroh:false,preis:c.preis,neben:0,k:{saat:c.saat,psm:c.psm,org:0,tr:c.tr,vers:15,sonst:0,masch:250,lohn:0}},o);
+}
+
+function calc(s){
+ const c=kul(s.kultur),g=GR[c.g],diff=num(s.ertrag)-c.ref;
+ let zu=diff>=0?Math.min(40,diff/g.s*g.z):diff/g.s*g.a;
+ const vf=(VF.find(v=>v[0]===s.vf)||VF[0])[2],zf=(ZF.find(v=>v[0]===s.zf)||ZF[0])[2];
+ const hum=s.humus?20:0,ovj=num(s.orgVJ)*.1;
+ let roh=c.bed+zu-num(s.nmin)-hum-vf-zf-ovj;
+ roh=Math.max(0,roh);
+ const rot=s.rot?roh*.2:0,bed=roh-rot;
+ let oN=0,oA=0,oP=0,oK=0;
+ for(const o of s.org||[]){const m=num(o.m);oN+=m*num(o.n);oA+=m*num(o.n)*num(o.w)/100;oP+=m*num(o.p);oK+=m*num(o.k)}
+ const minN=Math.max(0,bed-oA);
+ const e=num(s.ertrag);
+ const pB=e*(c.p+(s.stroh?c.ps:0))*KL[s.pk],kB=e*(c.kk+(s.stroh?c.ks:0))*KL[s.kk];
+ const minP=Math.max(0,pB-oP),minK=Math.max(0,kB-oK);
+ const dung=minN*P.pN+minP*P.pP+minK*P.pK;
+ const leist=e*num(s.preis)+num(s.neben);
+ const k=s.k||{};
+ const direkt=num(k.saat)+num(k.psm)+num(k.org)+num(k.tr)+num(k.vers)+num(k.sonst)+dung;
+ const db1=leist-direkt,db2=db1-num(k.masch)-num(k.lohn);
+ return {c,zu,vf,zf,hum,ovj,roh,rot,bed,oN,oA,oP,oK,minN,pB,kB,minP,minK,dung,leist,direkt,db1,db2,diff};
+}
+
+const listJ=()=>Object.entries(S).filter(([,s])=>+s.jahr===+jahr).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'de'));
+
+function renderJahre(){
+ const ys=new Set([thisYear-1,thisYear,thisYear+1,+jahr]);for(const s of Object.values(S))ys.add(+s.jahr);
+ $('#jahr').innerHTML=[...ys].sort().map(y=>`<option ${y===+jahr?'selected':''}>${y}</option>`).join('');
+}
+
+function renderAll(){
+ renderJahre();
+ const L=listJ();let ha=0,d1=0,d2=0,nM=0;
+ const R=L.map(([id,s])=>{const r=calc(s),h=num(s.ha);ha+=h;d1+=r.db1*h;d2+=r.db2*h;nM+=r.minN*h;return [id,s,r]});
+ $('#kpis').innerHTML=[
+  ['Fläche '+jahr,f1(ha)+' ha',''],
+  ['DB I gesamt',eur(d1),'acc'],
+  ['Ø DB I je ha',ha?eur(d1/ha):'–',''],
+  ['DB II gesamt',eur(d2),''],
+  ['Mineral-N gesamt',f0(nM)+' kg','']].map(k=>`<div class="kpi ${k[2]}"><b>${esc(k[1])}</b><span>${esc(k[0])}</span></div>`).join('');
+ $('#liste').innerHTML=R.length?`<table class="stack"><thead><tr><th>Schlag</th><th>Kultur</th><th class="n">ha</th><th class="n">N-Bedarf</th><th class="n">DB I/ha</th><th class="n">DB I gesamt</th></tr></thead><tbody>${R.map(([id,s,r])=>`<tr tabindex="0" data-id="${esc(id)}" class="${id===sel?'sel':''}"><td><b>${esc(s.name)}</b></td><td>${esc(r.c.n)}</td><td class="n">${f1(num(s.ha))}</td><td class="n">${f0(r.bed)} kg</td><td class="n ${r.db1<0?'neg':''}">${eur(r.db1)}</td><td class="n ${r.db1<0?'neg':''}">${eur(r.db1*num(s.ha))}</td></tr>`).join('')}</tbody></table>`:`<div class="empty">Für ${jahr} sind noch keine Schläge angelegt.<br><br><button class="go" data-act="neu">Ersten Schlag anlegen</button> <button data-act="imp">Aus iBALIS importieren</button> <button data-act="bsp">Beispielschlag zeigen</button></div>`;
+ const mx=Math.max(1,...R.map(x=>Math.abs(x[2].db1)));const hasNeg=R.some(x=>x[2].db1<0);
+ $('#bars').innerHTML=R.length?R.map(([id,s,r])=>{const w=Math.abs(r.db1)/mx*(hasNeg?50:100),l=hasNeg?(r.db1<0?50-w:50):0;return `<div class="bar"><span>${esc(s.name)}</span><div class="t"><i class="${r.db1<0?'neg':''}" style="left:${l}%;width:${w}%"></i></div><span class="v">${eur(r.db1)}</span></div>`}).join(''):'<div class="empty">Noch nichts zu zeigen.</div>';
+ if(sel&&(!S[sel]||+S[sel].jahr!==+jahr))sel=null;
+ if(!sel)$('#editor').hidden=true;
+ renderPreise();
+}
+
+function renderPreise(){
+ if($('#preise').contains(document.activeElement))return;
+ $('#preise').innerHTML=[['pN','€ je kg N'],['pP','€ je kg P₂O₅'],['pK','€ je kg K₂O']].map(([k,l])=>`<label>${l}<input type="number" step="0.01" inputmode="decimal" data-p="${k}" value="${esc(P[k])}"></label>`).join('');
+}
+
+const inp=(f,l,v,t='number',x='')=>`<label>${l}<input type="${t}" ${t==='number'?'step="any" inputmode="decimal"':''} data-f="${f}" value="${esc(v)}" ${x}></label>`;
+const sl=(f,l,opts,v)=>`<label>${l}<select data-f="${f}">${opts.map(o=>`<option value="${esc(o[0])}" ${String(o[0])===String(v)?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+
+function renderEditor(){
+ const s=S[sel];if(!s){$('#editor').hidden=true;return}
+ const e=$('#editor');e.hidden=false;
+ const c=kul(s.kultur);
+ let body='';
+ if(tab==='n'){
+  body=`<div class="form">
+   ${inp('ertrag','Erwarteter Ertrag (dt/ha'+(c.g==='s'?' FM':'')+')',s.ertrag)}
+   ${inp('nmin','Nmin 0–90 cm (kg N/ha)',s.nmin)}
+   ${sl('vf','Vorfrucht',VF,s.vf)}
+   ${sl('zf','Zwischenfrucht',ZF,s.zf)}
+   ${inp('orgVJ','Org. N gesamt im Vorjahr (kg/ha)',s.orgVJ)}
+   <label class="chk"><input type="checkbox" data-f="humus" ${s.humus?'checked':''}>Humus über 4&nbsp;%</label>
+   <label class="chk"><input type="checkbox" data-f="rot" ${s.rot?'checked':''}>Rotes Gebiet (−20&nbsp;%)</label>
+  </div>
+  <h3 style="margin-top:20px">Organische Düngung in diesem Jahr</h3>
+  <div id="orgs">${(s.org||[]).map((o,i)=>`<div class="org" data-i="${i}">
+   <label>Art<select data-o="a">${Object.entries(ORG).map(([k,v])=>`<option value="${k}" ${k===o.a?'selected':''}>${esc(v[0])}</option>`).join('')}</select></label>
+   <label>Menge (${esc((ORG[o.a]||ORG.x)[1])}/ha)<input type="number" step="any" inputmode="decimal" data-o="m" value="${esc(o.m)}"></label>
+   <label>kg N ges./Einh.<input type="number" step="any" inputmode="decimal" data-o="n" value="${esc(o.n)}"></label>
+   <label>Wirksamkeit %<input type="number" step="any" inputmode="decimal" data-o="w" value="${esc(o.w)}"></label>
+   <label>kg P₂O₅/Einh.<input type="number" step="any" inputmode="decimal" data-o="p" value="${esc(o.p)}"></label>
+   <label>kg K₂O/Einh.<input type="number" step="any" inputmode="decimal" data-o="k" value="${esc(o.k)}"></label>
+   <button class="x del" data-act="orgdel" aria-label="Gabe entfernen">✕</button></div>`).join('')}</div>
+  <button data-act="orgneu">+ Organische Gabe</button>
+  <p class="note">Gehalte sind Richtwerte, nimm wenn möglich deine Laboranalyse. Wirksamkeit = Mindestwirksamkeit im Jahr des Aufbringens (DüV Anlage 3).</p>
+  <h3 style="margin-top:20px">Phosphor und Kali</h3>
+  <div class="form">
+   ${sl('pk','Gehaltsklasse P',Object.keys(KL).map(k=>[k,k]),s.pk)}
+   ${sl('kk','Gehaltsklasse K',Object.keys(KL).map(k=>[k,k]),s.kk)}
+   <label class="chk"><input type="checkbox" data-f="stroh" ${s.stroh?'checked':''}>Stroh / Nebenprodukt wird abgefahren</label>
+  </div>`;
+ }else{
+  body=`<div class="form">
+   ${inp('ertrag','Ertrag (dt/ha)',s.ertrag)}
+   ${inp('preis','Preis (€/dt)',s.preis)}
+   ${inp('neben','Nebenleistung, z.B. Stroh (€/ha)',s.neben)}
+   ${KOST.map(([k,l])=>`<label>${l} (€/ha)<input type="number" step="any" inputmode="decimal" data-k="${k}" value="${esc((s.k||{})[k]??0)}"></label>`).join('')}
+  </div>
+  <p class="note">Düngerkosten kommen automatisch aus der Düngeplanung (Mineral-N, P₂O₅, K₂O × Preise unten). Vorbelegte Preise und Kosten sind Beispielwerte.</p>`;
+ }
+ e.innerHTML=`<div class="ed-head"><h2 style="margin:0">${esc(s.name)} · ${esc(c.n)}</h2>
+  <div class="tools"><button data-act="dup">Ins Folgejahr kopieren</button><button class="del" data-act="del">Löschen</button><button data-act="zu">Schließen</button></div></div>
+  <div class="form" style="margin-top:14px">
+   ${inp('name','Schlagname',s.name,'text')}
+   ${inp('ha','Fläche (ha)',s.ha)}
+   ${sl('kultur','Kultur',KUL.map(k=>[k.k,k.n]),s.kultur)}
+   ${inp('jahr','Erntejahr',s.jahr)}
+  </div>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="${tab==='n'}" data-tab="n">Düngeplanung</button><button role="tab" aria-selected="${tab==='d'}" data-tab="d">Deckungsbeitrag</button></div>
+  <div class="grid2"><div>${body}</div><div id="calc"></div></div>`;
+ renderCalc();
+}
+
+function renderCalc(){
+ const s=S[sel];if(!s||!$('#calc'))return;const r=calc(s),h=num(s.ha);
+ const row=(l,v,cl='')=>`<tr class="${cl}"><td>${l}</td><td class="n">${v}</td></tr>`;
+ const sg=x=>(x>0?'+':x<0?'−':'')+f0(Math.abs(x));
+ let html;
+ if(tab==='n'){
+  html=`<div class="res"><div><b>${f0(r.minN)}</b><span>kg N/ha mineralisch</span></div><div><b>${f0(r.minP)}</b><span>kg P₂O₅/ha</span></div><div><b>${f0(r.minK)}</b><span>kg K₂O/ha</span></div></div>
+  <table class="calc"><tbody>
+  ${row(`N-Bedarfswert bei ${f0(r.c.ref)} dt/ha`,f0(r.c.bed))}
+  ${row(`Ertragsdifferenz ${sg(r.diff)} dt/ha`,sg(r.zu))}
+  ${row('Nmin',sg(-num(s.nmin)))}
+  ${r.hum?row('Humus über 4 %',sg(-r.hum)):''}
+  ${r.vf?row('Vorfrucht',sg(-r.vf)):''}
+  ${r.zf?row('Zwischenfrucht',sg(-r.zf)):''}
+  ${r.ovj?row('10 % org. N Vorjahr',sg(-r.ovj)):''}
+  ${r.rot?row('Rotes Gebiet −20 %',sg(-r.rot)):''}
+  ${row('N-Düngebedarf',f0(r.bed)+' kg/ha','sub')}
+  ${r.oA?row(`Anrechenbarer N organisch (von ${f0(r.oN)} ges.)`,sg(-r.oA)):''}
+  ${row('Mineral-N je ha',f0(r.minN)+' kg','sum')}
+  ${row(`Mineral-N für ${f1(h)} ha`,f0(r.minN*h)+' kg')}
+  ${row(`P₂O₅ Entzug × Klasse ${esc(s.pk)} (${f0(r.pB)}) − org. ${f0(r.oP)}`,f0(r.minP)+' kg')}
+  ${row(`K₂O Entzug × Klasse ${esc(s.kk)} (${f0(r.kB)}) − org. ${f0(r.oK)}`,f0(r.minK)+' kg')}
+  </tbody></table>
+  ${r.oN>170?`<div class="warn">${f0(r.oN)} kg N/ha aus organischen Düngern auf diesem Schlag. Die Obergrenze von 170 kg N/ha gilt im Betriebsdurchschnitt, prüf das für den ganzen Betrieb.</div>`:''}
+  ${r.oA>r.bed?`<div class="warn">Der anrechenbare organische N (${f0(r.oA)} kg) liegt über dem Düngebedarf (${f0(r.bed)} kg). Mehr als der Bedarf darf nicht gedüngt werden.</div>`:''}`;
+ }else{
+  const k=s.k||{};
+  html=`<div class="res"><div><b class="${r.db1<0?'neg':''}">${eur(r.db1)}</b><span>DB I je ha</span></div><div><b class="${r.db1<0?'neg':''}">${eur(r.db1*h)}</b><span>DB I für ${f1(h)} ha</span></div></div>
+  <table class="calc"><tbody>
+  ${row(`Marktleistung ${f1(num(s.ertrag))} dt × ${f1(num(s.preis))} €`,eur(num(s.ertrag)*num(s.preis)))}
+  ${num(s.neben)?row('Nebenleistung',eur(num(s.neben))):''}
+  ${row('Leistung',eur(r.leist),'sub')}
+  ${row('Saatgut',sg(-num(k.saat)))}
+  ${row(`Mineraldünger (${f0(r.minN)} N, ${f0(r.minP)} P₂O₅, ${f0(r.minK)} K₂O)`,sg(-r.dung))}
+  ${num(k.org)?row('Org. Dünger',sg(-num(k.org))):''}
+  ${row('Pflanzenschutz',sg(-num(k.psm)))}
+  ${num(k.tr)?row('Trocknung / Aufbereitung',sg(-num(k.tr))):''}
+  ${num(k.vers)?row('Hagelversicherung',sg(-num(k.vers))):''}
+  ${num(k.sonst)?row('Sonstige',sg(-num(k.sonst))):''}
+  ${row('DB I (direktkostenfreie Leistung)',eur(r.db1),'sum')}
+  ${row('Variable Maschinenkosten',sg(-num(k.masch)))}
+  ${num(k.lohn)?row('Lohnarbeit',sg(-num(k.lohn))):''}
+  ${row('DB II je ha',eur(r.db2),'sub')}
+  ${row(`DB II für ${f1(h)} ha`,eur(r.db2*h))}
+  ${row('Break-even-Preis (DB I = 0)',num(s.ertrag)?f1((r.direkt-num(s.neben))/num(s.ertrag))+' €/dt':'–')}
+  </tbody></table>`;
+ }
+ $('#calc').innerHTML=html;
+}
+
+/* ---------- speichern ---------- */
+const timers={};const KEY='hofplaner-v1';
+function save(){
+ clearTimeout(timers.all);
+ timers.all=setTimeout(()=>{
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,S,P,gespeichert:new Date().toISOString()}));status('Gespeichert auf diesem Gerät')}
+  catch(e){status('Speichern fehlgeschlagen: '+(e&&e.message||e))}
+ },300);
+}
+function status(t){$('#status').textContent=t}
+
+function change(){renderCalc();const ed=document.activeElement;renderAll();if(ed&&ed.isConnected)ed.focus();save(sel)}
+
+document.addEventListener('input',ev=>{
+ const t=ev.target;
+ if(t.dataset.p){P[t.dataset.p]=num(t.value);save('preise');renderCalc();renderAll();return}
+ const s=S[sel];if(!s)return;
+ if(t.dataset.f&&t.dataset.f!=='jahr'&&t.type!=='checkbox'&&t.tagName==='INPUT'){const f=t.dataset.f;s[f]=t.type==='number'?t.value:t.value;if(f==='name'){$('#editor h2').textContent=s.name+' · '+kul(s.kultur).n}change()}
+ else if(t.dataset.k){s.k=Object.assign({},s.k,{[t.dataset.k]:t.value});change()}
+ else if(t.dataset.o&&t.tagName==='INPUT'){const i=+t.closest('.org').dataset.i;s.org[i][t.dataset.o]=t.value;change()}
+});
+document.addEventListener('change',ev=>{
+ const t=ev.target;
+ if(t.id==='jahr'){jahr=+t.value;try{localStorage.setItem('hp-jahr',jahr)}catch(e){}sel=null;renderAll();return}
+ const s=S[sel];if(!s)return;
+ if(t.dataset.f&&t.type==='checkbox'){s[t.dataset.f]=t.checked;change()}
+ else if(t.dataset.f&&t.tagName==='SELECT'){
+  const f=t.dataset.f;s[f]=t.value;
+  if(f==='kultur'){const c=kul(t.value);s.ertrag=c.ref;s.preis=c.preis;s.k=Object.assign({},s.k,{saat:c.saat,psm:c.psm,tr:c.tr});renderEditor()}
+  change();
+ }
+ else if(t.dataset.f==='jahr'){s.jahr=+t.value||jahr;save(sel);jahr=s.jahr;renderAll();renderEditor()}
+ else if(t.dataset.o==='a'){const i=+t.closest('.org').dataset.i,d=ORG[t.value];s.org[i]={a:t.value,m:s.org[i].m,n:d[2],p:d[3],k:d[4],w:d[5]};renderEditor();change()}
+});
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('button,tr[data-id]');if(!b)return;
+ if(b.matches('tr[data-id]')){open(b.dataset.id);return}
+ if(b.id==='neu'||b.dataset.act==='neu'){add(neuSchlag({name:'Schlag '+(listJ().length+1)}));return}
+ if(b.dataset.act==='imp'){$('#impFile').click();return}
+ if(b.dataset.act==='bsp'){add(neuSchlag({name:'Beispiel Hofacker',ha:12.4,kultur:'wwab',ertrag:85,nmin:42,vf:'10a',zf:'0',pk:'C',kk:'B',org:[{a:'rg',m:20,n:4,p:1.7,k:5.5,w:60}]}));return}
+ if(b.id==='exp'){exportCSV();return}
+ if(b.dataset.tab){tab=b.dataset.tab;renderEditor();return}
+ const s=S[sel];if(!s)return;
+ const a=b.dataset.act;
+ if(a==='zu'){sel=null;renderAll()}
+ else if(a==='orgneu'){const d=ORG.rg;s.org=[...(s.org||[]),{a:'rg',m:20,n:d[2],p:d[3],k:d[4],w:d[5]}];renderEditor();change()}
+ else if(a==='orgdel'){const i=+b.closest('.org').dataset.i;s.org=s.org.filter((_,j)=>j!==i);renderEditor();change()}
+ else if(a==='dup'){const c=JSON.parse(JSON.stringify(s));c.jahr=+s.jahr+1;c.vf=['wra'].includes(s.kultur)?'10a':'0';c.org=[];c.orgVJ=Math.round(calc(s).oN);jahr=c.jahr;add(c);status('Kopie für '+c.jahr+' angelegt: Kultur und Vorfrucht prüfen')}
+ else if(a==='del'){if(b.dataset.sure){const id=sel;delete S[id];sel=null;renderAll();save()}else{b.dataset.sure=1;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Löschen'}},4000)}}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('tr[data-id]'))open(ev.target.dataset.id)});
+
+function open(id){sel=id;renderAll();renderEditor();$('#editor').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
+function add(s){const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S[id]=s;jahr=+s.jahr;tab='n';save(id);open(id)}
+
+async function exportCSV(){
+ const head=['Erntejahr','Schlag','Kultur','ha','Ertrag dt/ha','N-Düngebedarf kg/ha','Mineral-N kg/ha','P2O5 kg/ha','K2O kg/ha','Leistung €/ha','Direktkosten €/ha','DB I €/ha','DB II €/ha','DB I gesamt €'];
+ const rows=listJ().map(([,s])=>{const r=calc(s);return [s.jahr,s.name,r.c.n,num(s.ha),num(s.ertrag),Math.round(r.bed),Math.round(r.minN),Math.round(r.minP),Math.round(r.minK),Math.round(r.leist),Math.round(r.direkt),Math.round(r.db1),Math.round(r.db2),Math.round(r.db1*num(s.ha))]});
+ const csv='﻿'+[head,...rows].map(r=>r.map(v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+ await ausgabe('hof-planer-'+jahr+'.csv',csv,'text/csv');
+}
+
+renderAll();
+
+/* ---------- Flächen-Import (iBALIS: ZIP mit Shape/CSV oder CSV) ---------- */
+const NC={112:'hw',113:'hw',115:'wwab',116:'wwab',121:'wr',122:'wr',131:'wg',132:'sg',142:'ha',143:'ha',156:'wt',157:'wt',171:'km',172:'km',411:'sm',311:'wra',312:'wra',320:'so',601:'ka',602:'ka',603:'zr'};
+const TXT=[[/hartweizen|durum/,'hw'],[/sommer.*weizen/,'wwab'],[/weizen/,'wwab'],[/roggen/,'wr'],[/winter.*gerste/,'wg'],[/gerste/,'sg'],[/hafer/,'ha'],[/triticale/,'wt'],[/silo.*mais|mais.*silo/,'sm'],[/mais/,'km'],[/raps/,'wra'],[/sonnenbl/,'so'],[/zuckerr/,'zr'],[/frühkart/,'fk'],[/kartoffel/,'ka'],[/lein/,'ol']];
+const ACKERLOS=/wiese|weide|grünland|hutung|streu|wald|hecke|brache|landschaftselement/;
+async function unzip(buf){
+ const v=new DataView(buf),u=new Uint8Array(buf),out={};let e=-1;
+ for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('keine gültige ZIP-Datei');
+ let p=v.getUint32(e+16,true);const n=v.getUint16(e+10,true);
+ for(let k=0;k<n;k++){
+  const m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true);
+  const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+  const d=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),raw=u.subarray(d,d+cs);
+  if(name.endsWith('/'))continue;
+  if(m===0)out[name]=raw.slice().buffer;
+  else if(m===8){if(!window.DecompressionStream)throw new Error('Dieser Browser kann ZIP nicht entpacken. Bitte die ZIP vorher entpacken und die .csv oder .dbf wählen.');
+   out[name]=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()}
+ }
+ return out;
+}
+function dec(buf,cpg){
+ const b=new Uint8Array(buf);
+ if(cpg&&/1252|8859|latin/i.test(cpg))return new TextDecoder('windows-1252').decode(b);
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){return new TextDecoder('windows-1252').decode(b)}
+}
+function dbf(buf,cpg){
+ const v=new DataView(buf),n=v.getUint32(4,true),hl=v.getUint16(8,true),rl=v.getUint16(10,true),F=[];
+ for(let o=32;o<hl-1&&v.getUint8(o)!==0x0d;o+=32){let nm='';for(let i=0;i<11;i++){const c=v.getUint8(o+i);if(!c)break;nm+=String.fromCharCode(c)}F.push({nm,len:v.getUint8(o+16)})}
+ const rows=[];
+ for(let r=0;r<n;r++){const s=hl+r*rl;if(s+rl>buf.byteLength)break;if(v.getUint8(s)===0x2a){rows.push(null);continue}let o=s+1;const row={};for(const f of F){row[f.nm]=dec(buf.slice(o,o+f.len),cpg).trim();o+=f.len}rows.push(row)}
+ return {cols:F.map(f=>f.nm),rows};
+}
+function shpAreas(buf){
+ const v=new DataView(buf),A=[];let p=100;
+ while(p+8<=buf.byteLength){
+  const len=v.getInt32(p+4)*2,c=p+8,t=v.getInt32(c,true);let a=0;
+  if(t===5||t===15||t===25){const np=v.getInt32(c+36,true),nP=v.getInt32(c+40,true),parts=[];for(let i=0;i<np;i++)parts.push(v.getInt32(c+44+i*4,true));parts.push(nP);
+   const P0=c+44+np*4,X=i=>v.getFloat64(P0+i*16,true),Y=i=>v.getFloat64(P0+i*16+8,true);
+   const geo=Math.abs(X(0))<=180&&Math.abs(Y(0))<=90,ky=111320,kx=geo?111320*Math.cos(Y(0)*Math.PI/180):1,sy=geo?ky:1;
+   for(let k=0;k<np;k++){let s=0;for(let i=parts[k];i<parts[k+1]-1;i++)s+=X(i)*kx*Y(i+1)*sy-X(i+1)*kx*Y(i)*sy;a+=s/2}
+   a=Math.abs(a)/10000}
+  A.push(a);p=c+len;
+ }
+ return A;
+}
+function csv(text){
+ text=text.replace(/^﻿/,'');const first=text.split(/\r?\n/)[0];
+ const sep=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const L=[];let row=[],cell='',q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+  else if(ch==='"')q=true;else if(ch===sep){row.push(cell);cell=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))L.push(row);row=[];cell=''}else cell+=ch}
+ row.push(cell);if(row.some(x=>x.trim()))L.push(row);
+ const cols=L.shift().map(c=>c.trim());
+ return {cols,rows:L.map(r=>Object.fromEntries(cols.map((c,i)=>[c,(r[i]||'').trim()])))};
+}
+async function leseDatei(file){
+ const buf=await file.arrayBuffer(),nm=file.name.toLowerCase();
+ if(nm.endsWith('.zip')){
+  const z=await unzip(buf),k=Object.keys(z),find=e=>k.filter(x=>x.toLowerCase().endsWith(e));
+  const d=find('.dbf')[0];
+  if(d){const base=d.slice(0,-4),cp=k.find(x=>x.toLowerCase()===base.toLowerCase()+'.cpg'),t=dbf(z[d],cp?dec(z[cp]):'');
+   const s=k.find(x=>x.toLowerCase()===base.toLowerCase()+'.shp');
+   if(s){const A=shpAreas(z[s]);t.rows.forEach((r,i)=>{if(r)r['Fläche aus Geometrie (ha)']=A[i]?A[i].toFixed(4).replace('.',','):''});t.cols.push('Fläche aus Geometrie (ha)')}
+   t.rows=t.rows.filter(Boolean);return t}
+  const c=find('.csv')[0];if(c)return csv(dec(z[c]));
+  throw new Error('In der ZIP ist weder eine .dbf noch eine .csv');
+ }
+ if(nm.endsWith('.dbf')){const t=dbf(buf);t.rows=t.rows.filter(Boolean);return t}
+ return csv(dec(buf));
+}
+const raten=(cols,res)=>cols.find(c=>res.some(r=>r.test(c.toLowerCase())))||'';
+let IMP=null;
+function impStart(t){
+ const C=t.cols;
+ const m={
+  name:raten(C,[/bezeichnung|schlagname|^name/]),
+  fs:raten(C,[/feldst.*n|fs_?nr|^fs$|feldstueck|feldstück/]),
+  sl:raten(C,[/schlag.*n|sl_?nr|teilfl/]),
+  flik:raten(C,[/flik|fid/]),
+  ha:raten(C,[/geometrie/])||raten(C,[/fläche|flaeche|flache|groesse|größe|^ha$|area|nettofl|bruttofl/]),
+  nc:raten(C,[/^nc$|nutz.*code|nutzungsc|code/]),
+  nut:raten(C,[/nutzung$|nutzungsart|bezeichnung.*nutz|kultur|frucht/])};
+ IMP={t,m,jahr};impRender();
+}
+function impZeilen(){
+ const {t,m}=IMP,ex=new Set(listJ().map(([,s])=>String(s.name).toLowerCase()));
+ let raw=t.rows.map(r=>num(r[m.ha]));const qm=raw.filter(x=>x>0).sort((a,b)=>a-b)[Math.floor(raw.filter(x=>x>0).length/2)]||0;
+ const f=qm>500?1/10000:qm>50&&!/geometrie/i.test(m.ha)?1/100:1;
+ return t.rows.map((r,i)=>{
+  const nc=parseInt(r[m.nc]),txt=String(r[m.nut]||'').toLowerCase();
+  let k=(TXT.find(x=>x[0].test(txt))||[])[1]||NC[nc]||'';
+  const name=(r[m.name]||[m.fs&&r[m.fs]?'FS '+r[m.fs]:'',m.sl&&r[m.sl]?'Schlag '+r[m.sl]:''].filter(Boolean).join(' / ')||r[m.flik]||'Schlag '+(i+1)).trim();
+  const ha=Math.round(num(r[m.ha])*f*10000)/10000;
+  const acker=!ACKERLOS.test(txt)&&!(nc>=450&&nc<=480);
+  return {i,name,ha,nc:r[m.nc]||'',nut:r[m.nut]||'',k:k||'wwab',on:acker&&ha>0&&!ex.has(name.toLowerCase()),dup:ex.has(name.toLowerCase())};
+ });
+}
+function impRender(){
+ const box=$('#imp');box.hidden=false;
+ const {t,m}=IMP,Z=IMP.z=impZeilen();
+ const opt=[['','–'],...t.cols.map(c=>[c,c])];
+ const pick=(f,l)=>`<label>${l}<select data-im="${f}">${opt.map(o=>`<option value="${esc(o[0])}" ${o[0]===m[f]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+ box.innerHTML=`<div class="ed-head"><h2 style="margin:0">Flächen-Import · ${Z.length} Zeilen</h2><div class="tools"><button data-ia="zu">Abbrechen</button></div></div>
+ <p class="note">Ich habe die Spalten so zugeordnet, wie es am wahrscheinlichsten passt. Prüf das bitte, besonders die Fläche.</p>
+ <div class="form" style="margin:12px 0">${pick('name','Schlagname')}${pick('fs','Feldstück-Nr.')}${pick('sl','Schlag-Nr.')}${pick('flik','FLIK / FID')}${pick('ha','Fläche')}${pick('nc','Nutzungscode')}${pick('nut','Nutzung (Text)')}
+ <label>In Erntejahr<input type="number" id="impJahr" value="${esc(IMP.jahr)}"></label></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Import</th><th>Schlag</th><th class="n">ha</th><th>Nutzung laut Datei</th><th>Kultur im Hof-Planer</th></tr></thead><tbody>
+ ${Z.map(z=>`<tr data-z="${z.i}" style="cursor:default"><td><input type="checkbox" data-zon ${z.on?'checked':''} aria-label="importieren"></td><td>${esc(z.name)}${z.dup?' <span class="note">(gibt es schon)</span>':''}</td><td class="n">${f1(z.ha)}</td><td>${esc([z.nc,z.nut].filter(Boolean).join(' '))}</td><td><select data-zk>${KUL.map(c=>`<option value="${c.k}" ${c.k===z.k?'selected':''}>${esc(c.n)}</option>`).join('')}</select></td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="tools" style="margin-top:14px"><button class="go" data-ia="ok">Ausgewählte Schläge importieren</button><span class="note" id="impSum"></span></div>
+ <p class="note">Grünland, Brachen und Landschaftselemente sind abgewählt, ebenso Schläge mit gleichem Namen, die es im Jahr schon gibt. Kultur, Ertrag und Kosten werden mit den Richtwerten der Kultur vorbelegt.</p>`;
+ impSum();
+}
+function impSum(){const Z=IMP.z.filter(z=>z.on);$('#impSum').textContent=Z.length+' Schläge, '+f1(Z.reduce((a,z)=>a+z.ha,0))+' ha'}
+function impFertig(){
+ const j=+$('#impJahr').value||jahr;let n=0;
+ for(const z of IMP.z.filter(z=>z.on)){const c=kul(z.k);const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n;
+  S[id]=neuSchlag({name:z.name,ha:z.ha,jahr:j,kultur:c.k,ertrag:c.ref,preis:c.preis,k:{saat:c.saat,psm:c.psm,org:0,tr:c.tr,vers:15,sonst:0,masch:250,lohn:0}});save(id);n++}
+ IMP=null;$('#imp').hidden=true;jahr=j;sel=null;renderAll();status(n+' Schläge importiert');
+ $('#liste').scrollIntoView({block:'start'});
+}
+$('#impBtn').onclick=()=>$('#impFile').click();
+$('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{status('Lese '+f.name+' …');const t=await leseDatei(f);if(!t.rows.length)throw new Error('keine Zeilen gefunden');impStart(t);status(f.name+' gelesen');$('#imp').scrollIntoView({block:'start'})}
+ catch(err){status('Import fehlgeschlagen: '+(err.message||err))}};
+$('#imp').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.im!==undefined){IMP.m[t.dataset.im]=t.value;impRender();return}
+ if(t.id==='impJahr'){IMP.jahr=+t.value;return}
+ const tr=t.closest('tr[data-z]');if(!tr)return;const z=IMP.z[+tr.dataset.z];
+ if(t.matches('[data-zon]'))z.on=t.checked;if(t.matches('[data-zk]'))z.k=t.value;impSum()});
+$('#imp').addEventListener('click',e=>{const b=e.target.closest('[data-ia]');if(!b)return;e.stopPropagation();
+ if(b.dataset.ia==='zu'){IMP=null;$('#imp').hidden=true}else impFertig()});
+
+async function ausgabe(name,text,type){
+ const file=new File([text],name,{type});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});status(name+' bereit');return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);status(name+' gespeichert');
+}
+function laden(raw){
+ const d=JSON.parse(raw);if(!d||typeof d.S!=='object')throw new Error('keine Hof-Planer-Sicherung');
+ const n={};for(const[id,x]of Object.entries(d.S))if(x&&x.typ==='schlag')n[String(id)]=x;
+ return {S:n,P:d.P?{pN:num(d.P.pN),pP:num(d.P.pP),pK:num(d.P.pK)}:P};
+}
+function bakInfo(){let t='';try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)t=Object.keys(d.S||{}).length+' Schläge auf diesem Gerät gespeichert.'}catch(e){}$('#bakInfo').textContent=t}
+$('#bak').onclick=()=>$('#sich').scrollIntoView({block:'start'});
+$('#bakSave').onclick=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0');ausgabe(`hof-planer-sicherung-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,JSON.stringify({v:1,S,P,gespeichert:d.toISOString()},null,1),'application/json')};
+document.querySelector('.btnlike').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#bakFile').click()}};
+$('#bakFile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const d=laden(await f.text());const n=Object.keys(d.S).length;
+  const box=$('#bakInfo');box.innerHTML='';box.append(`Sicherung mit ${n} Schlägen gefunden. Aktuelle Daten auf diesem Gerät ersetzen? `);
+  const ok=document.createElement('button');ok.className='go';ok.textContent='Ja, ersetzen';ok.onclick=()=>{S=d.S;P=d.P;sel=null;save();renderAll();box.textContent='Sicherung geladen: '+n+' Schläge.'};
+  const no=document.createElement('button');no.textContent='Abbrechen';no.onclick=bakInfo;box.append(ok,' ',no);
+ }catch(err){$('#bakInfo').textContent='Datei konnte nicht gelesen werden: '+(err.message||err)}
+};
+try{const raw=localStorage.getItem(KEY);if(raw){const d=laden(raw);S=d.S;P=d.P}status('Daten liegen nur auf diesem Gerät · läuft auch offline')}catch(e){status('Gespeicherte Daten konnten nicht gelesen werden.')}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+renderAll();bakInfo();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
