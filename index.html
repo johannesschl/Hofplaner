@@ -1074,7 +1074,7 @@ function orgRow(o,i){return `<div class="org" data-i="${i}">
    <div class="lohnwahl"><span>Ausgebracht</span><label><input type="radio" name="olohn${i}" data-o="lohn" value="0" ${o.lohn!=='1'?'checked':''}> selbst</label><label><input type="radio" name="olohn${i}" data-o="lohn" value="1" ${o.lohn==='1'?'checked':''}> Lohn</label></div>
    <button class="x del" data-act="orgdel" aria-label="Gabe entfernen">✕</button></div>`}
 function gabeHTML(s,g,nr){const key=g.L+':'+g.i,k=gabeKopf(g),x=g.x;
- const form=g.L==='min'?lrow('min',g.i,'c3b',`<label>Dünger<select data-x="d">${dOpts(DL(),x.d)}${DL().some(d=>d.id===x.d)?'':'<option selected>(gelöscht)</option>'}</select></label>${isKalk(dueng(x.d))?li('mdt','Menge (dt/ha)',x.m===''||x.m==null?'':num(x.m)/100):li('m','Menge ('+(dueng(x.d).einheit==='l'?'l':'kg')+'/ha)',x.m)}${li('dat','Datum / Termin',x.dat,'date')}${li('bbch','BBCH',x.bbch)}`):orgRow(x,g.i);
+ const form=g.L==='min'?lrow('min',g.i,'c3b',`<label>${isKalk(dueng(x.d))?'Kalk':'Dünger'}<select data-x="d">${dOpts(DL().filter(d=>isKalk(d)===isKalk(dueng(x.d))),x.d)}${DL().some(d=>d.id===x.d)?'':'<option selected>(gelöscht)</option>'}</select></label>${isKalk(dueng(x.d))?li('mdt','Menge (dt/ha)',x.m===''||x.m==null?'':num(x.m)/100):li('m','Menge ('+(dueng(x.d).einheit==='l'?'l':'kg')+'/ha)',x.m)}${li('dat','Datum / Termin',x.dat,'date')}${li('bbch','BBCH',x.bbch)}`):orgRow(x,g.i);
  return `<details class="abschn gabe" data-gabe="${key}" ${GABE_AUF.has(key)?'open':''}><summary>${icoN(g.L==='min'?(dueng(x.d).einheit==='l'?'kanister':'körner'):'mist',30)}<div class="gk"><b>${nr}. Gabe</b> <span data-gt>${k.t}</span><div class="gn" data-gn>${k.n}</div></div></summary><div class="abschn-in">${form}
  <div class="tools" style="margin-top:10px"><button class="go" data-act="gabezu" data-k="${key}">Speichern</button><button data-act="eigauf" data-w="${g.L}" data-ziel="${key}">+ Neuen ${g.L==='min'?'Dünger':'Wirtschaftsdünger'} anlegen</button></div>${EIG_AUF===g.L&&EIG_ZIEL===key?eigForm(g.L):''}</div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="gabe"]');if(!b)return;const s=S[sel];if(!s)return;e.stopImmediatePropagation();const a=b.dataset.act;
@@ -2829,7 +2829,7 @@ function qeRender(){
  const d=$('#schnell'),L=listJ(),a=QE.art;
  const fld={
   psm:()=>`<label>Mittel<input id="qe1" list="psmListe3" autocomplete="off"></label><label>Menge (l/ha)<input id="qe2" type="number" step="any" inputmode="decimal"></label><label>Gegen<input id="qe3" list="zielListe" placeholder="z. B. Ackerfuchsschwanz"></label><label>BBCH<input id="qe4" type="number" inputmode="numeric"></label><datalist id="psmListe3">${Object.keys(psmNamen()).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${zielListe()}`,
-  min:()=>`<label>Dünger<select id="qe1">${dOpts(DL(),'')}</select></label><label>Menge (kg bzw. l/ha)<input id="qe2" type="number" step="any" inputmode="decimal"></label><label>BBCH<input id="qe4" type="number" inputmode="numeric"></label>`,
+  min:()=>`<label>Dünger<select id="qe1">${dOpts(DL().filter(d=>!isKalk(d)),'')}</select></label><label>Menge (kg bzw. l/ha)<input id="qe2" type="number" step="any" inputmode="decimal"></label><label>BBCH<input id="qe4" type="number" inputmode="numeric"></label>`,
   ag:()=>`<label style="grid-column:1/-1">Arbeitsgang<select id="qe1">${KL2().map(k=>`<option value="${esc(k.id)}">${esc(k.name)}</option>`).join('')}</select></label>`,
   mon:()=>`<label>BBCH<input id="qe1" type="number" inputmode="numeric"></label><label>Beobachtung<input id="qe2"></label>`,
   ernte:()=>`<label>Ertrag (dt/ha)<input id="qe1" type="number" step="any" inputmode="decimal"></label>`}[a]();
@@ -3215,7 +3215,7 @@ zeigeView('ueb');
    S=fresh;if(pr&&!timers.preise){P=Object.assign(clone(pr),{pN:num(pr.pN),pP:num(pr.pP),pK:num(pr.pK),duenger:Array.isArray(pr.duenger)?clone(pr.duenger):clone(DEF_D),masch:Array.isArray(pr.masch)?clone(pr.masch):clone(DEF_M),tbas:pr.tbas?clone(pr.tbas):{},angebote:Array.isArray(pr.angebote)?clone(pr.angebote):[],kombi:Array.isArray(pr.kombi)?clone(pr.kombi):clone(DEF_K)});delete P.typ;if(ensureDefK()|ensureLBM()|ensureK6()|ensureK7()|ensureK8()|ensureK9()|ensureD2()|ensureD3()|ensureZeit())save('preise')}else if(!pr){ensureLBM();ensureK6();ensureK7();ensureK8();ensureK9()}
    if(VIEW==='masch'&&!$('#maschSeite').contains(document.activeElement))renderMasch();
    live=!snap.metadata||!snap.metadata.fromCache;
-   status('Gespeichert auf diesem Gerät · Stand 19.12. 21:25');
+   status('Gespeichert auf diesem Gerät · Stand 19.12. 21:36');
    renderAll();
    if(sel&&!$('#editor').contains(document.activeElement))renderEditor();
   },err=>{clearTimeout(to);status('Laden fehlgeschlagen: '+(err&&err.message||err))});
