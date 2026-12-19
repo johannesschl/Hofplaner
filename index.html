@@ -610,7 +610,7 @@ function calc(s){
  let roh=(num(s.nBed)||c.bed)+zu-num(s.nmin)-hum-vf-zf-ovj;
  roh=Math.max(0,roh);
  const rot=s.rot?roh*.2:0,bed=roh-rot;
- let oN=0,oA=0,oP=0,oK=0,oMg=0,oS=0,oNH4=0,oNO3=0;const oX={ca:0,cu:0,mn:0,zn:0,b:0,mo:0};let kwMin=0,kwOrg=0;const kwUnb=new Set();for(const g of s.min||[]){const d=dueng(g.d),kw=kwVon(d),kg=kgJe(d,g.m);if(!kg)continue;if(kw==null)kwUnb.add(d.name);else kwMin+=kg*kw/100}
+ let oN=0,oA=0,oP=0,oK=0,oMg=0,oS=0,oNH4=0,oNO3=0;const oX={ca:0,cu:0,mn:0,zn:0,b:0,mo:0};let kwMin=0,kwOrg=0;const kwUnb=new Set();for(const g of s.min||[]){const d=dueng(g.d),kw=kwVon(d),kg=kgJe(d,g.m);if(!kg||isKalk(d))continue;if(kw==null)kwUnb.add(d.name);else kwMin+=kg*kw/100}
  const vorS=g=>g.imBestand?false:(!s.saatDat||!g.dat||g.dat<s.saatDat);let vegP=0,vegK=0,vegMg=0;
  for(const o of s.org||[]){const m=num(o.m);oN+=m*num(o.n);oA+=m*num(o.n)*num(o.w)/100;oK+=m*num(o.k);oMg+=m*orgW(o,'mg');oS+=m*orgW(o,'s');oNH4+=m*orgW(o,'nh4');oNO3+=m*orgW(o,'no3');for(const f in oX)oX[f]+=m*orgW(o,f);kwOrg+=m*orgKw(o);if(vorS(o))oP+=m*num(o.p);else vegP+=m*num(o.p)}
  const minN=Math.max(0,bed-oA);
@@ -621,7 +621,7 @@ function calc(s){
  const minP=Math.max(0,pB-oP-zfP-vjP),minK=Math.max(0,kB-oK-zfK-vjK);
 
  let mN=0,mP=0,mK=0,mS=0,mMg=0,mKost=0;
- const nae={};for(const [k] of NAE)nae[k]=0;for(const g of s.min||[]){const d=dueng(g.d),kg=kgJe(d,g.m),o=naehr(d,kg),v=vorS(g);for(const k in o){if(!v&&k==='p')vegP+=o[k];else nae[k]+=o[k]}}
+ const nae={};for(const [k] of NAE)nae[k]=0;for(const g of s.min||[]){const d=dueng(g.d),kg=kgJe(d,g.m),o=naehr(d,kg),v=vorS(g);if(isKalk(d)){nae.mg+=o.mg;continue}for(const k in o){if(!v&&k==='p')vegP+=o[k];else nae[k]+=o[k]}}
  for(const g of s.min||[]){const d=dueng(g.d),kg=kgJe(d,g.m),v=vorS(g);mN+=kg*num(d.n)/100;if(v){mP+=kg*num(d.p)/100;mK+=kg*num(d.k)/100;mMg+=kg*num(d.mg)/100}mS+=kg*num(d.s)/100;mKost+=kg/100*num(d.preis)}
  const hasMin=(s.min||[]).length>0;
  const dung=hasMin?mKost:minN*P.pN+minP*P.pP+minK*P.pK;
@@ -1057,7 +1057,7 @@ function gabenListe(s){const G=[];(s.org||[]).forEach((x,i)=>G.push({L:'org',i,x
  const d=g=>g.x.dat||'9999';return G.sort((a,b)=>d(a)<d(b)?-1:d(a)>d(b)?1:((num(a.x.t)||0)-(num(b.x.t)||0))||(a.i-b.i))}
 const gabeDatNeu=s=>{const L=[...(s.org||[]),...(s.min||[])].map(x=>x.dat).filter(Boolean).sort();const l=L[L.length-1];return l&&l>today()?l:today()};
 function gabeKopf(g){const x=g.x;
- if(g.L==='min'){const d=dueng(x.d),kg=kgJe(d,x.m);return {t:`${x.dat?esc(datDE(x.dat))+' · ':''}${isKalk(d)?'Kalkung · ':''}${esc(d.name)}${num(x.m)?' · '+(isKalk(d)?f1(num(x.m)/100)+' dt':f1(num(x.m))+' '+(d.einheit==='l'?'l':'kg'))+'/ha':''}`,n:num(x.m)?esc(naehrTxt(naehr(d,kg)))+kwTxt(kwVon(d),kg/100):'Menge fehlt'}}
+ if(g.L==='min'){const d=dueng(x.d),kg=kgJe(d,x.m);return {t:`${x.dat?esc(datDE(x.dat))+' · ':''}${esc(d.name)}${num(x.m)?' · '+(isKalk(d)?f1(num(x.m)/100)+' dt':f1(num(x.m))+' '+(d.einheit==='l'?'l':'kg'))+'/ha':''}`,n:num(x.m)?esc(naehrTxt(naehr(d,kg)))+kwTxt(kwVon(d),kg/100):'Menge fehlt'}}
  const a=ORGALL()[x.a]||ORG.x,m=num(x.m),N=m*num(x.n);return {t:`${x.dat?esc(datDE(x.dat))+' · ':''}${esc(a[0])}${m?' · '+f1(m)+' '+a[1]+'/ha':''}${x.lohn==='1'?' · Lohn':' · selbst'}`,n:m?`${f0(N)} kg N (${f0(N*num(x.w)/100)} anrechenbar)${num(x.p)?' · '+f0(m*num(x.p))+' kg P₂O₅':''}${num(x.k)?' · '+f0(m*num(x.k))+' kg K₂O':''}${orgW(x,'ca')?' · '+f0(m*orgW(x,'ca'))+' kg CaO-Gehalt (Calcium)':''}${kwTxt(orgKw(x),m)}${!orgKw(x)?' (Gülle/Mist: kein offizieller Wert)':''}`:'Menge fehlt'}}
 /* Kalkwirkung einer Gabe: kw je Einheit (dt bzw. m³/t) × Menge */
 function kwTxt(kw,menge){if(kw==null)return ' · <b>Kalkwirkung: Kalkwert fehlt</b>';const v=kw*menge;return ` · <b>Kalkwirkung ${Math.abs(v)<.5?'± 0':(v>0?'+':'−')+f0(Math.abs(v))} kg CaO</b>${Math.abs(v)<.5?'':v<0?' (säuernd)':' (basisch)'}`}
@@ -1073,9 +1073,9 @@ function orgRow(o,i){return `<div class="org" data-i="${i}">
    <label>€ je ${esc((ORGALL()[o.a]||ORG.x)[1])} (Zukauf)<input type="number" step="any" inputmode="decimal" data-o="eur" value="${esc(o.eur??'')}" placeholder="z. B. 3"></label>
    <div class="lohnwahl"><span>Ausgebracht</span><label><input type="radio" name="olohn${i}" data-o="lohn" value="0" ${o.lohn!=='1'?'checked':''}> selbst</label><label><input type="radio" name="olohn${i}" data-o="lohn" value="1" ${o.lohn==='1'?'checked':''}> Lohn</label></div>
    <button class="x del" data-act="orgdel" aria-label="Gabe entfernen">✕</button></div>`}
-function gabeHTML(s,g,nr){const key=g.L+':'+g.i,k=gabeKopf(g),x=g.x;
+function gabeHTML(s,g,nr,lab){const key=g.L+':'+g.i,k=gabeKopf(g),x=g.x;
  const form=g.L==='min'?lrow('min',g.i,'c3b',`<label>${isKalk(dueng(x.d))?'Kalk':'Dünger'}<select data-x="d">${dOpts(DL().filter(d=>isKalk(d)===isKalk(dueng(x.d))),x.d)}${DL().some(d=>d.id===x.d)?'':'<option selected>(gelöscht)</option>'}</select></label>${isKalk(dueng(x.d))?li('mdt','Menge (dt/ha)',x.m===''||x.m==null?'':num(x.m)/100):li('m','Menge ('+(dueng(x.d).einheit==='l'?'l':'kg')+'/ha)',x.m)}${li('dat','Datum / Termin',x.dat,'date')}${li('bbch','BBCH',x.bbch)}`):orgRow(x,g.i);
- return `<details class="abschn gabe" data-gabe="${key}" ${GABE_AUF.has(key)?'open':''}><summary>${icoN(g.L==='min'?(dueng(x.d).einheit==='l'?'kanister':'körner'):'mist',30)}<div class="gk"><b>${nr}. Gabe</b> <span data-gt>${k.t}</span><div class="gn" data-gn>${k.n}</div></div></summary><div class="abschn-in">${form}
+ return `<details class="abschn gabe" data-gabe="${key}" ${GABE_AUF.has(key)?'open':''}><summary>${icoN(g.L==='min'?(dueng(x.d).einheit==='l'?'kanister':'körner'):'mist',30)}<div class="gk"><b>${nr}. ${lab||'Gabe'}</b> <span data-gt>${k.t}</span><div class="gn" data-gn>${k.n}</div></div></summary><div class="abschn-in">${form}
  <div class="tools" style="margin-top:10px"><button class="go" data-act="gabezu" data-k="${key}">Speichern</button><button data-act="eigauf" data-w="${g.L}" data-ziel="${key}">+ Neuen ${g.L==='min'?'Dünger':'Wirtschaftsdünger'} anlegen</button></div>${EIG_AUF===g.L&&EIG_ZIEL===key?eigForm(g.L):''}</div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="gabe"]');if(!b)return;const s=S[sel];if(!s)return;e.stopImmediatePropagation();const a=b.dataset.act;
  if(a==='gabeneu'){GNEU=true;renderEditor();return}
@@ -1274,10 +1274,16 @@ function renderEditor(){
  }else if(tab==='n'){
   const det=(k,t,inner)=>`<details class="abschn" data-det="${k}" ${DET_AUF.has(k)?'open':''}><summary>${t}</summary><div class="abschn-in">${inner}</div></details>`;
   const vfN=(VF.find(v=>v[0]===s.vf)||VF[0])[1],zfN=(ZF.find(v=>v[0]===s.zf)||ZF[0])[1];
-  const G=gabenListe(s);
+  const GA=gabenListe(s),istKG=g=>g.L==='min'&&isKalk(dueng(g.x.d)),G=GA.filter(g=>!istKG(g)),KG=GA.filter(istKG);
+  const kSum=KG.reduce((a,g)=>{const d=dueng(g.x.d),kw=kwVon(d)||0,kg=kgJe(d,g.x.m);return {cao:a.cao+kg*kw/100,mg:a.mg+kg*num(d.mg)/100}},{cao:0,mg:0}),phI=phKurzInfo(s);
+  const kalkBlock=`<h3 style="margin-top:22px">Kalkung</h3>${KG.map((g,n)=>gabeHTML(s,g,n+1,'Kalkung')).join('')||'<p class="note" style="display:block">Noch keine Kalkung in diesem Erntejahr.</p>'}
+  ${KG.length?`<p class="note" style="display:block">Zusammen <b>+${f0(kSum.cao)} kg CaO/ha</b> Kalkwirkung${kSum.mg>=.5?` · ${f0(kSum.mg)} kg MgO (zählt bei Magnesium mit)`:''}.</p>`:''}
+  <div class="res" style="margin-top:10px"><div><b>${phI?phTxt(phI.ph):'–'}</b><span>pH gerechnet heute</span></div><div><b>${phI?phTxt(phI.st.ph):'–'}</b><span>${phI?'gemessen am '+esc(datDE(phI.st.dat)):'noch nicht gemessen'}</span></div><div><b>${phI?(phI.kb?f0(phI.kb)+' dt':'kein'):'–'}</b><span>Kalkbedarf CaO je ha</span></div></div>
+  ${phI?'':'<p class="note" style="display:block">Für den gerechneten pH brauche ich einmal einen gemessenen Wert. Ab dann rechnet die App mit jeder Gabe weiter.</p>'}
+  <div class="tools" style="margin-top:8px"><button class="go" data-act="gabetyp" data-w="kalk">+ Kalkung</button><button data-act="probeneu" data-typ="labor" data-f="ph">+ pH eintragen</button></div>`;
   body='<div id="nKurz"></div>'+`<h3 style="margin-top:14px">Gaben</h3>${G.map((g,n)=>gabeHTML(s,g,n+1)).join('')}
-  ${GNEU?`<details class="abschn gabe" open><summary>${icoN('klemmbrett',30)} <b>${G.length+1}. Gabe</b></summary><div class="abschn-in"><p style="margin:0 0 10px;font-weight:600">Was bringst du aus?</p><div class="gtyp"><button data-act="gabetyp" data-w="org">${icoN('mist',44)}<span>Organisch<br><small>Gülle, Mist, Gärrest</small></span></button><button data-act="gabetyp" data-w="min">${icoN('körner',44)}<span>Mineralisch<br><small>KAS, Harnstoff, PK …</small></span></button><button data-act="gabetyp" data-w="kalk">${icoN('körner',44)}<span>Kalk<br><small>Kohlensaurer Kalk, Branntkalk …</small></span></button></div><div class="tools" style="margin-top:10px"><button data-act="gabeabbr">Abbrechen</button></div></div></details>`:`<button class="go" data-act="gabeneu" style="margin-top:6px">+ ${G.length+1}. Gabe</button>`}
-  <p class="note">Gehalte von Gülle und Mist sind Richtwerte, nimm wenn möglich deine Laboranalyse. Alle Dünger änderst du im Menü unter „Dünger, Preise und 170-kg-Grenze“.</p>`
+  ${GNEU?`<details class="abschn gabe" open><summary>${icoN('klemmbrett',30)} <b>${G.length+1}. Gabe</b></summary><div class="abschn-in"><p style="margin:0 0 10px;font-weight:600">Was bringst du aus?</p><div class="gtyp"><button data-act="gabetyp" data-w="org">${icoN('mist',44)}<span>Organisch<br><small>Gülle, Mist, Gärrest</small></span></button><button data-act="gabetyp" data-w="min">${icoN('körner',44)}<span>Mineralisch<br><small>KAS, Harnstoff, PK …</small></span></button></div><div class="tools" style="margin-top:10px"><button data-act="gabeabbr">Abbrechen</button></div></div></details>`:`<button class="go" data-act="gabeneu" style="margin-top:6px">+ ${G.length+1}. Gabe</button>`}
+  <p class="note">Gehalte von Gülle und Mist sind Richtwerte, nimm wenn möglich deine Laboranalyse. Alle Dünger änderst du im Menü unter „Dünger, Preise und 170-kg-Grenze“.</p>${kalkBlock}`
   +det('grund',`${icoN('boden',30)} Grundlagen <span>${f0(num(s.ertrag))} dt · Nmin ${f0(num(s.nmin))} · ${esc(vfN.split(',')[0])}</span>`,`<div class="form">
    ${inp('ertrag','Erwarteter Ertrag (dt/ha'+(c.g==='s'?' FM':c.g==='w'?' TM':'')+')',s.ertrag)}
    ${inp('nmin','Nmin 0–90 cm (kg N/ha)',s.nmin)}
@@ -1352,7 +1358,7 @@ const istWG=k=>{const n=(kul(k)||{}).n||'';return /weizen|gerste/i.test(n)&&!/bu
 function letzteMess(s,f,typ){return [...(s.mess||[])].filter(m=>!m.entwurf&&m.dat&&m[f]!==''&&m[f]!=null&&(!typ||(m.typ||'labor')===typ)).sort((a,b)=>b.dat.localeCompare(a.dat))[0]||null}
 function phKurzInfo(s){const M=phMessungen(s);if(!M.length)return null;const r=phRechn(s,today(),M);return r}
 function karteInfo(s){const T=[];const r=phKurzInfo(s);if(r)T.push('pH '+phTxt(r.ph)+(Math.abs(r.ph-r.st.ph)>=.05?' (gerechnet)':''));if(s.kultur&&istWG(s.kultur)){const n=letzteMess(s,'nmin');if(n)T.push('Nmin '+f0(num(n.nmin))+' kg');const q=letzteMess(s,'no3');if(q)T.push('Nitrat '+esc(q.no3)+' mg/l')}return T.length?`<div class="m">${T.join(' · ')}</div>`:''}
-function phKv(s,kv){const r=phKurzInfo(s);let h=r?kv(phTxt(r.ph),'pH-Wert',`gerechnet · gemessen ${phTxt(r.st.ph)} am ${esc(datDE(r.st.dat))}${r.kb?` · Kalk ${f0(r.kb)} dt CaO/ha`:''}`):kv('–','pH-Wert','noch keine Bodenprobe');
+function phKv(s,kv){const r=phKurzInfo(s);let h=r?kv(phTxt(r.ph),'pH gerechnet',`gemessen ${phTxt(r.st.ph)} am ${esc(datDE(r.st.dat))}${r.kb?` · Kalk ${f0(r.kb)} dt CaO/ha`:''}`):kv('–','pH gerechnet','erst pH-Wert eintragen');
  if(s.kultur&&istWG(s.kultur)){const n=letzteMess(s,'nmin'),q=letzteMess(s,'no3'),NE=typeof no3Empf==='function'?no3Empf(s):null;
   h+=kv(n?f0(num(n.nmin))+' kg N':'–','Nmin',n?'Probe vom '+esc(datDE(n.dat)):'noch keine Probe');
   h+=kv(q?esc(q.no3)+' mg/l':'–','Nitrat in der Pflanze',q?'am '+esc(datDE(q.dat))+(q.bbch?' · BBCH '+esc(q.bbch):'')+(NE?' · '+NE.kurz:''):'Nitrat-Schnelltest')}
@@ -1504,7 +1510,7 @@ function renderCalc(){
   html=`<h3>Nährstoffe je ha</h3><table class="calc naet" style="margin-top:10px"><thead><tr><th>je ha</th><th class="n">Bedarf</th><th class="n">gedüngt</th><th class="n">offen</th></tr></thead><tbody>
   ${NAE.map(([k,n,e])=>{const org=k==='n'?r.oA:k==='p'?r.oP:k==='k'?r.oK:k==='mg'?r.oMg:k==='s'?r.oS:(r.oX[k]||0),ged=r.nae[k]+org,b=sk(k),sp=e==='g';
    return `<tr class="${sp?'spur':''}"${k==='mn'?' style="border-top:2px solid var(--line)"':''}><td>${n}</td><td class="n">${b!=null?f0(b)+' '+e:'–'}</td><td class="n">${ged>=.5?f0(ged)+' '+e:'–'}</td><td class="n">${b!=null?(offen(b,ged)>=.5?f0(offen(b,ged))+' '+e:'✓'):''}</td></tr>`}).join('')}
-  ${(()=>{const t=r.kwMin+r.kwOrg;return (s.min||[]).length||(s.org||[]).length?`<tr style="border-top:2px solid var(--line)"><td>Kalkwirkung<br><span style="font-size:12px;color:var(--mute)">säuernd (−) / basisch (+)</span></td><td class="n">–</td><td class="n"><b>${t>=0?'+':'−'}${f0(Math.abs(t))} kg CaO</b>${Math.abs(r.kwOrg)>=.5?`<br><span style="font-size:12px;color:var(--mute)">Dünger ${r.kwMin>=0?'+':'−'}${f0(Math.abs(r.kwMin))}, org. ${r.kwOrg>=0?'+':'−'}${f0(Math.abs(r.kwOrg))}</span>`:''}</td><td class="n"></td></tr>`:''})()}
+  ${(()=>{const t=r.kwMin+r.kwOrg;return (s.min||[]).length||(s.org||[]).length?`<tr style="border-top:2px solid var(--line)"><td>Kalkwirkung der Dünger<br><span style="font-size:12px;color:var(--mute)">säuernd (−) / basisch (+), Kalkung steht extra</span></td><td class="n">–</td><td class="n"><b>${t>=0?'+':'−'}${f0(Math.abs(t))} kg CaO</b>${Math.abs(r.kwOrg)>=.5?`<br><span style="font-size:12px;color:var(--mute)">Dünger ${r.kwMin>=0?'+':'−'}${f0(Math.abs(r.kwMin))}, org. ${r.kwOrg>=0?'+':'−'}${f0(Math.abs(r.kwOrg))}</span>`:''}</td><td class="n"></td></tr>`:''})()}
   </tbody></table>${r.kwUnb.size?`<p class="note" style="display:block">Ohne Kalkwert (zählt nicht bei der Kalkwirkung): ${[...r.kwUnb].map(esc).join(', ')}. Den Wert trägst du in der Düngerliste in der Spalte „Kalkwert“ ein.</p>`:''}
   ${(s.org||[]).length?`<p class="note" style="display:block"><b>Aus Wirtschaftsdünger je ha:</b> ${f0(r.oN)} kg N gesamt${r.oNH4>=.5?`, davon ${f0(r.oNH4)} kg Ammonium-N (NH₄)`:''}${r.oNO3>=.5?` und ${f0(r.oNO3)} kg Nitrat-N (NO₃)`:''}, angerechnet ${f0(r.oA)} kg N · ${f0(r.oP+r.vegP)} kg P₂O₅${r.vegP>=.5?` (davon ${f0(r.vegP)} in den Bestand, zählt erst nächstes Jahr)`:''} · ${f0(r.oK)} kg K₂O · ${f0(r.oMg)} kg MgO · ${f0(r.oS)} kg S${r.oX.ca>=.5?` · ${f0(r.oX.ca)} kg CaO`:''}${['cu','mn','zn','b'].some(k=>r.oX[k]>=.5)?' · Spuren: '+[['cu','Cu'],['mn','Mn'],['zn','Zn'],['b','B']].filter(([k])=>r.oX[k]>=.5).map(([k,n])=>f0(r.oX[k])+' g '+n).join(', '):''}</p>`:''}
   <p class="note">N: Bedarf nach DüV, gedüngt = mineralisch plus anrechenbarer organischer N. P und K nach Entzug und Gehaltsklasse, abzüglich Nachlieferung. MgO, S und die Spurennährstoffe (in Gramm) sind grobe Entzugs-Richtwerte bei deinem Ertrag. Ob wirklich Bedarf besteht, zeigen Bodenprobe und Pflanzenanalyse.</p>
@@ -3215,7 +3221,7 @@ zeigeView('ueb');
    S=fresh;if(pr&&!timers.preise){P=Object.assign(clone(pr),{pN:num(pr.pN),pP:num(pr.pP),pK:num(pr.pK),duenger:Array.isArray(pr.duenger)?clone(pr.duenger):clone(DEF_D),masch:Array.isArray(pr.masch)?clone(pr.masch):clone(DEF_M),tbas:pr.tbas?clone(pr.tbas):{},angebote:Array.isArray(pr.angebote)?clone(pr.angebote):[],kombi:Array.isArray(pr.kombi)?clone(pr.kombi):clone(DEF_K)});delete P.typ;if(ensureDefK()|ensureLBM()|ensureK6()|ensureK7()|ensureK8()|ensureK9()|ensureD2()|ensureD3()|ensureZeit())save('preise')}else if(!pr){ensureLBM();ensureK6();ensureK7();ensureK8();ensureK9()}
    if(VIEW==='masch'&&!$('#maschSeite').contains(document.activeElement))renderMasch();
    live=!snap.metadata||!snap.metadata.fromCache;
-   status('Gespeichert auf diesem Gerät · Stand 19.12. 21:36');
+   status('Gespeichert auf diesem Gerät · Stand 19.12. 21:48');
    renderAll();
    if(sel&&!$('#editor').contains(document.activeElement))renderEditor();
   },err=>{clearTimeout(to);status('Laden fehlgeschlagen: '+(err&&err.message||err))});
