@@ -226,6 +226,7 @@ main.wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 button{hyphens:none;-webkit-hyphens:none}
 .empty button{margin:6px 4px}
 .lrow,.org{column-gap:12px;row-gap:10px}
+@media(max-width:700px){#dungForm .tabs{flex-wrap:wrap}#dungForm .tabs button{flex:1 1 40%}}
 @media(max-width:700px){
  input[type=date]{min-width:0;width:100%;max-width:100%;-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box}
  .lrow,.org{column-gap:12px;row-gap:12px}
@@ -504,6 +505,7 @@ const KW_STD={pia:-54,dap:-38,map:-40,npk3:-19,npk2:-12,kass:-22,nts:-33,pk16:6,
 /* eigene Dünger ohne Kalkwert: über den Namen dem LfL-Wert der Grundform zuordnen (ungefähr) */
 const KW_NAME=[[/kalkammonsalpeter|\bkas\b/i,-15],[/harnstoff|\burea\b/i,-46],[/\bssa\b|schwefelsaures ammon/i,-63],[/\bass\b|ammonsulfatsalpeter/i,-49],[/\bahl\b|ammonnitrat-harnstoff/i,-28],[/kalksalpeter/i,13],[/kalkstickstoff/i,30]];
 function kwVon(d){if(!d)return null;if(d.kw!=null&&d.kw!=='')return num(d.kw);if(KW_STD[d.id]!=null)return KW_STD[d.id];if(num(d.n)){const m=KW_NAME.find(([r])=>r.test(d.name||''));if(m)return m[1]}if(num(d.ca)>0&&!num(d.n)&&!num(d.p)&&!num(d.k))return num(d.ca)+1.39*num(d.mg);if(!num(d.n)&&!num(d.s))return 0;return null}
+const isKalk=d=>!!d&&(d.kalk===true||((kwVon(d)||0)>=20&&!num(d.n)&&d.einheit!=='l'));
 const dueng=id=>DL().find(x=>x.id===id)||{name:'(gelöschter Dünger)',n:0,p:0,k:0,s:0,preis:0};
 const clone=x=>JSON.parse(JSON.stringify(x));
 let S={},P={pN:1.2,pP:1.1,pK:.7,duenger:clone(DEF_D),masch:clone(DEF_M),kombi:clone(DEF_K)},sel=null,tab='c',db=null,col=null,uid=null,live=false;
@@ -866,7 +868,7 @@ function renderAll(){try{probeKnopf()}catch(e){}
   ['Mineral-N gesamt',f0(nM)+' kg','']].map(k=>`<div class="kpi ${k[2]}"><b>${esc(k[1])}</b><span>${esc(k[0])}</span></div>`).join('');
  const GRP=new Map();for(const x of R){const k=!x[1].kultur?'Noch nicht angebaut':x[1].kultur==='gl'?'Wiese':x[2].c.n;if(!GRP.has(k))GRP.set(k,[]);GRP.get(k).push(x)}
  const q=(FL_Q||'').toLowerCase();
- const karte=([id,s,r])=>{const l=letzte(s);return `<div class="fl" role="button" tabindex="0" data-id="${esc(id)}"><div class="k"><b style="display:flex;align-items:center;gap:8px">${icoK(s.kultur,30)}${esc(s.name)}</b><span>${f1(num(s.ha))} ha</span></div><div class="m">${esc(s.kultur?(s.sorte||r.c.n):'Noch nicht angebaut')}${s.fsnr||s.flik?` · ${s.fsnr?'FS '+esc(s.fsnr)+(s.slnr?'/'+esc(s.slnr):''):esc(s.flik)}`:''}</div><div class="u"><span class="m">${l?esc(datDE(l[0]))+' · '+esc(l[1]):'Noch nichts eingetragen'}</span><span class="${r.db1<0?'neg':''}">${eur(r.db1)}/ha</span></div></div>`};
+ const karte=([id,s,r])=>{const l=letzte(s);return `<div class="fl" role="button" tabindex="0" data-id="${esc(id)}"><div class="k"><b style="display:flex;align-items:center;gap:8px">${icoK(s.kultur,30)}${esc(s.name)}</b><span>${f1(num(s.ha))} ha</span></div><div class="m">${esc(s.kultur?(s.sorte||r.c.n):'Noch nicht angebaut')}${s.fsnr||s.flik?` · ${s.fsnr?'FS '+esc(s.fsnr)+(s.slnr?'/'+esc(s.slnr):''):esc(s.flik)}`:''}</div>${karteInfo(s)}<div class="u"><span class="m">${l?esc(datDE(l[0]))+' · '+esc(l[1]):'Noch nichts eingetragen'}</span><span class="${r.db1<0?'neg':''}">${eur(r.db1)}/ha</span></div></div>`};
  if(KULT&&!GRP.has(KULT))KULT=null;
  const VJ=Object.entries(S).filter(([,x])=>+x.jahr===+jahr-1),gen=new Set(L.map(([,x])=>x.vonId)),nam=new Set(L.map(([,x])=>String(x.name))),OFF=VJ.filter(([vid,x])=>!gen.has(vid)&&!nam.has(String(x.name))).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'de'));
  const vjHTML=!q&&!KULT&&OFF.length?`<div class="vj"><div class="ed-head"><h3 style="margin:0">Aus ${+jahr-1}: noch nicht angebaut</h3><button data-vjalle>Alle ${OFF.length} übernehmen</button></div><p class="note" style="display:block">Tipp einen Schlag an und wähl aus, was du säst. Fläche, Feld-ID und Gehaltsklassen kommen mit, die Vorfrucht wird gesetzt.</p><div class="karten">${OFF.map(([vid,x])=>`<div class="fl" role="button" tabindex="0" data-vj="${esc(vid)}"><div class="k"><b style="display:flex;align-items:center;gap:8px">${icoN('boden',30)}${esc(x.name)}</b><span>${f1(num(x.ha))} ha</span></div><div class="m">Vorfrucht: ${x.kultur?esc(kul(x.kultur).n):'–'}</div></div>`).join('')}</div></div>`:'';
@@ -874,7 +876,7 @@ function renderAll(){try{probeKnopf()}catch(e){}
  else if(R.length&&!q&&!KULT){$('#liste').innerHTML=`<div class="karten">${[...GRP.entries()].sort((a,b)=>{const r=k=>k==='Noch nicht angebaut'?2:k==='Wiese'?1:0;return r(a[0])-r(b[0])||a[0].localeCompare(b[0],'de')}).map(([k,L])=>{const ha=L.reduce((a,x)=>a+num(x[1].ha),0);return `<div class="fl kult" role="button" tabindex="0" ${L.length===1?`data-id="${esc(L[0][0])}"`:`data-kult="${esc(k)}"`}><div class="kz">${icoK(L[0][1].kultur,52)}<div><div class="k"><b>${esc(k)}</b></div><div class="m">${L.length} ${L.length===1?'Schlag':'Schläge'} · ${f1(ha)} ha</div></div></div></div>`}).join('')}</div>`+(vjHTML?'<div style="height:18px"></div>'+vjHTML:'')}
  else if(R.length&&!q&&KULT){const L=GRP.get(KULT);$('#liste').innerHTML=`<button class="zurueck" data-kz>← Alle Kulturen</button><h2 style="margin:4px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">${icoK(L[0][1].kultur,44)}${esc(KULT)} <span style="color:var(--mute);font-weight:600;font-size:.7em">${L.length} ${L.length===1?'Schlag':'Schläge'} · ${f1(L.reduce((a,x)=>a+num(x[1].ha),0))} ha</span></h2><div class="karten">${L.map(karte).join('')}</div>`}
  else $('#liste').innerHTML=R.length?[...GRP.entries()].sort((a,b)=>a[0].localeCompare(b[0],'de')).map(([k,L])=>{const Lf=L.filter(([,s])=>!q||String(s.name).toLowerCase().includes(q)||k.toLowerCase().includes(q));if(!Lf.length)return '';const ha=Lf.reduce((a,x)=>a+num(x[1].ha),0);
-  return `<details class="grp" ${FL_ZU.has(k)?'':'open'} data-grp="${esc(k)}"><summary><b>${esc(k)}</b><span>${Lf.length} ${Lf.length===1?'Schlag':'Schläge'} · ${f1(ha)} ha</span></summary><div class="karten">${Lf.map(([id,s,r])=>{const l=letzte(s);return `<div class="fl" role="button" tabindex="0" data-id="${esc(id)}"><div class="k"><b>${esc(s.name)}</b><span>${f1(num(s.ha))} ha</span></div><div class="m">${esc(s.kultur?(s.sorte||r.c.n):'Noch nicht angebaut')}${s.fsnr||s.flik?` · ${s.fsnr?'FS '+esc(s.fsnr)+(s.slnr?'/'+esc(s.slnr):''):esc(s.flik)}`:''}</div><div class="u"><span class="m">${l?esc(datDE(l[0]))+' · '+esc(l[1]):'Noch nichts eingetragen'}</span><span class="${r.db1<0?'neg':''}">${eur(r.db1)}/ha</span></div></div>`}).join('')}</div></details>`}).join('')||'<div class="empty">Keine Fläche passt zur Suche.</div>'
+  return `<details class="grp" ${FL_ZU.has(k)?'':'open'} data-grp="${esc(k)}"><summary><b>${esc(k)}</b><span>${Lf.length} ${Lf.length===1?'Schlag':'Schläge'} · ${f1(ha)} ha</span></summary><div class="karten">${Lf.map(([id,s,r])=>{const l=letzte(s);return `<div class="fl" role="button" tabindex="0" data-id="${esc(id)}"><div class="k"><b>${esc(s.name)}</b><span>${f1(num(s.ha))} ha</span></div><div class="m">${esc(s.kultur?(s.sorte||r.c.n):'Noch nicht angebaut')}${s.fsnr||s.flik?` · ${s.fsnr?'FS '+esc(s.fsnr)+(s.slnr?'/'+esc(s.slnr):''):esc(s.flik)}`:''}</div>${karteInfo(s)}<div class="u"><span class="m">${l?esc(datDE(l[0]))+' · '+esc(l[1]):'Noch nichts eingetragen'}</span><span class="${r.db1<0?'neg':''}">${eur(r.db1)}/ha</span></div></div>`}).join('')}</div></details>`}).join('')||'<div class="empty">Keine Fläche passt zur Suche.</div>'
  :`<div class="empty">Für ${jahr} sind noch keine Schläge angelegt.<br><br><button class="go" data-act="neu">Ersten Schlag anlegen</button> <button data-act="imp">Aus iBALIS importieren</button> <button data-act="bsp">Beispielschlag zeigen</button></div>`;
  if(!q&&!KULT){const J=[...new Set(Object.values(S).map(x=>+x.jahr))].filter(y=>y&&y!==+jahr).sort((a,b)=>b-a);
   if(J.length)$('#liste').insertAdjacentHTML('beforeend',`<details class="abschn" style="margin-top:18px" ${R.length?'':'open'}><summary>Schläge aus einem anderen Jahr nach ${jahr} kopieren</summary><div class="abschn-in"><p class="note" style="display:block">Kopiert alle Schläge mit allem, was eingetragen ist (Kultur, Saat, Düngung, Spritzungen, Ernte …). Alle Datumsangaben werden ins Jahr ${jahr} verschoben. Schläge, die es in ${jahr} schon mit gleichem Namen gibt, werden übersprungen. Gut zum Ausprobieren, zum Beispiel mit den Wetterdaten.</p><div class="tools"><label style="display:flex;align-items:center;gap:8px">Aus<select id="kopJahr">${J.map(y=>`<option value="${y}">${y}</option>`).join('')}</select></label><button class="go" data-kopjahr>Nach ${jahr} kopieren</button></div></div></details>`)}
@@ -1055,7 +1057,7 @@ function gabenListe(s){const G=[];(s.org||[]).forEach((x,i)=>G.push({L:'org',i,x
  const d=g=>g.x.dat||'9999';return G.sort((a,b)=>d(a)<d(b)?-1:d(a)>d(b)?1:((num(a.x.t)||0)-(num(b.x.t)||0))||(a.i-b.i))}
 const gabeDatNeu=s=>{const L=[...(s.org||[]),...(s.min||[])].map(x=>x.dat).filter(Boolean).sort();const l=L[L.length-1];return l&&l>today()?l:today()};
 function gabeKopf(g){const x=g.x;
- if(g.L==='min'){const d=dueng(x.d),kg=kgJe(d,x.m);return {t:`${x.dat?esc(datDE(x.dat))+' · ':''}${esc(d.name)}${num(x.m)?' · '+f1(num(x.m))+' '+(d.einheit==='l'?'l':'kg')+'/ha':''}`,n:num(x.m)?esc(naehrTxt(naehr(d,kg)))+kwTxt(kwVon(d),kg/100):'Menge fehlt'}}
+ if(g.L==='min'){const d=dueng(x.d),kg=kgJe(d,x.m);return {t:`${x.dat?esc(datDE(x.dat))+' · ':''}${isKalk(d)?'Kalkung · ':''}${esc(d.name)}${num(x.m)?' · '+(isKalk(d)?f1(num(x.m)/100)+' dt':f1(num(x.m))+' '+(d.einheit==='l'?'l':'kg'))+'/ha':''}`,n:num(x.m)?esc(naehrTxt(naehr(d,kg)))+kwTxt(kwVon(d),kg/100):'Menge fehlt'}}
  const a=ORGALL()[x.a]||ORG.x,m=num(x.m),N=m*num(x.n);return {t:`${x.dat?esc(datDE(x.dat))+' · ':''}${esc(a[0])}${m?' · '+f1(m)+' '+a[1]+'/ha':''}${x.lohn==='1'?' · Lohn':' · selbst'}`,n:m?`${f0(N)} kg N (${f0(N*num(x.w)/100)} anrechenbar)${num(x.p)?' · '+f0(m*num(x.p))+' kg P₂O₅':''}${num(x.k)?' · '+f0(m*num(x.k))+' kg K₂O':''}${orgW(x,'ca')?' · '+f0(m*orgW(x,'ca'))+' kg CaO-Gehalt (Calcium)':''}${kwTxt(orgKw(x),m)}${!orgKw(x)?' (Gülle/Mist: kein offizieller Wert)':''}`:'Menge fehlt'}}
 /* Kalkwirkung einer Gabe: kw je Einheit (dt bzw. m³/t) × Menge */
 function kwTxt(kw,menge){if(kw==null)return ' · <b>Kalkwirkung: Kalkwert fehlt</b>';const v=kw*menge;return ` · <b>Kalkwirkung ${Math.abs(v)<.5?'± 0':(v>0?'+':'−')+f0(Math.abs(v))} kg CaO</b>${Math.abs(v)<.5?'':v<0?' (säuernd)':' (basisch)'}`}
@@ -1072,16 +1074,17 @@ function orgRow(o,i){return `<div class="org" data-i="${i}">
    <div class="lohnwahl"><span>Ausgebracht</span><label><input type="radio" name="olohn${i}" data-o="lohn" value="0" ${o.lohn!=='1'?'checked':''}> selbst</label><label><input type="radio" name="olohn${i}" data-o="lohn" value="1" ${o.lohn==='1'?'checked':''}> Lohn</label></div>
    <button class="x del" data-act="orgdel" aria-label="Gabe entfernen">✕</button></div>`}
 function gabeHTML(s,g,nr){const key=g.L+':'+g.i,k=gabeKopf(g),x=g.x;
- const form=g.L==='min'?lrow('min',g.i,'c3b',`<label>Dünger<select data-x="d">${dOpts(DL(),x.d)}${DL().some(d=>d.id===x.d)?'':'<option selected>(gelöscht)</option>'}</select></label>${li('m','Menge ('+(dueng(x.d).einheit==='l'?'l':'kg')+'/ha)',x.m)}${li('dat','Datum / Termin',x.dat,'date')}${li('bbch','BBCH',x.bbch)}`):orgRow(x,g.i);
+ const form=g.L==='min'?lrow('min',g.i,'c3b',`<label>Dünger<select data-x="d">${dOpts(DL(),x.d)}${DL().some(d=>d.id===x.d)?'':'<option selected>(gelöscht)</option>'}</select></label>${isKalk(dueng(x.d))?li('mdt','Menge (dt/ha)',x.m===''||x.m==null?'':num(x.m)/100):li('m','Menge ('+(dueng(x.d).einheit==='l'?'l':'kg')+'/ha)',x.m)}${li('dat','Datum / Termin',x.dat,'date')}${li('bbch','BBCH',x.bbch)}`):orgRow(x,g.i);
  return `<details class="abschn gabe" data-gabe="${key}" ${GABE_AUF.has(key)?'open':''}><summary>${icoN(g.L==='min'?(dueng(x.d).einheit==='l'?'kanister':'körner'):'mist',30)}<div class="gk"><b>${nr}. Gabe</b> <span data-gt>${k.t}</span><div class="gn" data-gn>${k.n}</div></div></summary><div class="abschn-in">${form}
  <div class="tools" style="margin-top:10px"><button class="go" data-act="gabezu" data-k="${key}">Speichern</button><button data-act="eigauf" data-w="${g.L}" data-ziel="${key}">+ Neuen ${g.L==='min'?'Dünger':'Wirtschaftsdünger'} anlegen</button></div>${EIG_AUF===g.L&&EIG_ZIEL===key?eigForm(g.L):''}</div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="gabe"]');if(!b)return;const s=S[sel];if(!s)return;e.stopImmediatePropagation();const a=b.dataset.act;
  if(a==='gabeneu'){GNEU=true;renderEditor();return}
  if(a==='gabeabbr'){GNEU=false;renderEditor();return}
  if(a==='gabetyp'){const w=b.dataset.w,t=Date.now();let key;
-  if(w==='min'){const last=[...(s.min||[])].pop(),d=last?last.d:(DL().find(x=>x.einheit!=='l')||DL()[0]||{}).id;s.min=[...(s.min||[]),{d,m:'',dat:gabeDatNeu(s),bbch:'',t}];key='min:'+(s.min.length-1)}
+  if(w==='kalk'){const Rl=lagerRest(),K=DL().filter(isKalk),last=[...(s.min||[])].reverse().find(x=>isKalk(dueng(x.d))),d=last?last.d:((K.find(x=>Rl[x.id])||K[0]||{}).id);s.min=[...(s.min||[]),{d,m:'',dat:gabeDatNeu(s),t,notiz:'Kalkung'}];key='min:'+(s.min.length-1)}
+  else if(w==='min'){const last=[...(s.min||[])].reverse().find(x=>!isKalk(dueng(x.d))),d=last?last.d:(DL().find(x=>x.einheit!=='l'&&!isKalk(x))||DL()[0]||{}).id;s.min=[...(s.min||[]),{d,m:'',dat:gabeDatNeu(s),bbch:'',t}];key='min:'+(s.min.length-1)}
   else{const last=[...(s.org||[])].pop(),aa=last?last.a:'rg',o=ORGALL()[aa]||ORG.rg;s.org=[...(s.org||[]),{a:aa,m:'',n:o[2],p:o[3],k:o[4],w:o[5],dat:gabeDatNeu(s),t,ak:last?last.ak:undefined}];key='org:'+(s.org.length-1)}
-  GNEU=false;GABE_AUF.add(key);renderEditor();change();const f=document.querySelector(`[data-gabe="${key}"] ${w==='min'?'[data-x=m]':'[data-o=m]'}`);if(f){f.scrollIntoView({block:'center'});f.focus()}return}
+  GNEU=false;GABE_AUF.add(key);renderEditor();change();const f=document.querySelector(`[data-gabe="${key}"] ${w==='kalk'?'[data-x=mdt]':w==='min'?'[data-x=m]':'[data-o=m]'}`);if(f){f.scrollIntoView({block:'center'});f.focus()}return}
  if(a==='gabezu'){GABE_AUF.delete(b.dataset.k);if(EIG_ZIEL===b.dataset.k){EIG_AUF=null;EIG_ZIEL=null}renderEditor();const d=document.querySelector(`[data-gabe="${b.dataset.k}"]`);if(d)d.scrollIntoView({block:'nearest'});status('Gabe gespeichert');return}
 },true);
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.gabe)d.open?GABE_AUF.add(d.dataset.gabe):GABE_AUF.delete(d.dataset.gabe)},true);
@@ -1273,7 +1276,7 @@ function renderEditor(){
   const vfN=(VF.find(v=>v[0]===s.vf)||VF[0])[1],zfN=(ZF.find(v=>v[0]===s.zf)||ZF[0])[1];
   const G=gabenListe(s);
   body='<div id="nKurz"></div>'+`<h3 style="margin-top:14px">Gaben</h3>${G.map((g,n)=>gabeHTML(s,g,n+1)).join('')}
-  ${GNEU?`<details class="abschn gabe" open><summary>${icoN('klemmbrett',30)} <b>${G.length+1}. Gabe</b></summary><div class="abschn-in"><p style="margin:0 0 10px;font-weight:600">Was bringst du aus?</p><div class="gtyp"><button data-act="gabetyp" data-w="org">${icoN('mist',44)}<span>Organisch<br><small>Gülle, Mist, Gärrest</small></span></button><button data-act="gabetyp" data-w="min">${icoN('körner',44)}<span>Mineralisch<br><small>KAS, Harnstoff, PK …</small></span></button></div><div class="tools" style="margin-top:10px"><button data-act="gabeabbr">Abbrechen</button></div></div></details>`:`<button class="go" data-act="gabeneu" style="margin-top:6px">+ ${G.length+1}. Gabe</button>`}
+  ${GNEU?`<details class="abschn gabe" open><summary>${icoN('klemmbrett',30)} <b>${G.length+1}. Gabe</b></summary><div class="abschn-in"><p style="margin:0 0 10px;font-weight:600">Was bringst du aus?</p><div class="gtyp"><button data-act="gabetyp" data-w="org">${icoN('mist',44)}<span>Organisch<br><small>Gülle, Mist, Gärrest</small></span></button><button data-act="gabetyp" data-w="min">${icoN('körner',44)}<span>Mineralisch<br><small>KAS, Harnstoff, PK …</small></span></button><button data-act="gabetyp" data-w="kalk">${icoN('körner',44)}<span>Kalk<br><small>Kohlensaurer Kalk, Branntkalk …</small></span></button></div><div class="tools" style="margin-top:10px"><button data-act="gabeabbr">Abbrechen</button></div></div></details>`:`<button class="go" data-act="gabeneu" style="margin-top:6px">+ ${G.length+1}. Gabe</button>`}
   <p class="note">Gehalte von Gülle und Mist sind Richtwerte, nimm wenn möglich deine Laboranalyse. Alle Dünger änderst du im Menü unter „Dünger, Preise und 170-kg-Grenze“.</p>`
   +det('grund',`${icoN('boden',30)} Grundlagen <span>${f0(num(s.ertrag))} dt · Nmin ${f0(num(s.nmin))} · ${esc(vfN.split(',')[0])}</span>`,`<div class="form">
    ${inp('ertrag','Erwarteter Ertrag (dt/ha'+(c.g==='s'?' FM':c.g==='w'?' TM':'')+')',s.ertrag)}
@@ -1343,6 +1346,21 @@ function calcPM(s,r,row,sg){
   <table class="calc"><tbody>${row('Letzte Probe',esc(x.dat?new Date(x.dat+'T12:00').toLocaleDateString('de-DE'):'–'))}${x.humus!==''&&x.humus!=null?row('Humus',f1(num(x.humus))+' %'+(num(x.humus)>4?' → −20 kg N':'')):''}${row('Art',esc((PTYP.find(t=>t[0]===(x.typ||'labor'))||PTYP[0])[1]))}${x.p?row('P₂O₅',esc(x.p)+' mg/100 g → Klasse '+GKL(x.p)+(GKL(x.p)!==s.pk?' (eingestellt: '+esc(s.pk)+')':'')):''}${x.k?row('K₂O',esc(x.k)+' mg/100 g → Klasse '+GKL(x.k)+(GKL(x.k)!==s.kk?' (eingestellt: '+esc(s.kk)+')':'')):''}${x.mg?row('MgO',esc(x.mg)+' mg/100 g → Klasse '+GKL(x.mg)):''}${x.ec?row('EC',esc(x.ec)+' µS/cm'):''}${x.no3?row('Nitrat',esc(x.no3)):''}${x.brix?row('Brix',esc(x.brix)+' %'):''}${x.spuren?row('Spurennährstoffe',esc(x.spuren)):''}${row('Proben gesamt',L.length)}</tbody></table>${nVerlauf(s,row)}${phHTML(s,row)}`:'<p class="note">Noch keine Messwerte für diesen Schlag.</p>'+phHTML(s,row);
 }
 
+
+/* pH/Nmin auf einen Blick (19.12.): Nmin + Nitrat-Schnelltest nur bei Weizen und Gerste */
+const istWG=k=>{const n=(kul(k)||{}).n||'';return /weizen|gerste/i.test(n)&&!/buchweizen/i.test(n)};
+function letzteMess(s,f,typ){return [...(s.mess||[])].filter(m=>!m.entwurf&&m.dat&&m[f]!==''&&m[f]!=null&&(!typ||(m.typ||'labor')===typ)).sort((a,b)=>b.dat.localeCompare(a.dat))[0]||null}
+function phKurzInfo(s){const M=phMessungen(s);if(!M.length)return null;const r=phRechn(s,today(),M);return r}
+function karteInfo(s){const T=[];const r=phKurzInfo(s);if(r)T.push('pH '+phTxt(r.ph)+(Math.abs(r.ph-r.st.ph)>=.05?' (gerechnet)':''));if(s.kultur&&istWG(s.kultur)){const n=letzteMess(s,'nmin');if(n)T.push('Nmin '+f0(num(n.nmin))+' kg');const q=letzteMess(s,'no3');if(q)T.push('Nitrat '+esc(q.no3)+' mg/l')}return T.length?`<div class="m">${T.join(' · ')}</div>`:''}
+function phKv(s,kv){const r=phKurzInfo(s);let h=r?kv(phTxt(r.ph),'pH-Wert',`gerechnet · gemessen ${phTxt(r.st.ph)} am ${esc(datDE(r.st.dat))}${r.kb?` · Kalk ${f0(r.kb)} dt CaO/ha`:''}`):kv('–','pH-Wert','noch keine Bodenprobe');
+ if(s.kultur&&istWG(s.kultur)){const n=letzteMess(s,'nmin'),q=letzteMess(s,'no3'),NE=typeof no3Empf==='function'?no3Empf(s):null;
+  h+=kv(n?f0(num(n.nmin))+' kg N':'–','Nmin',n?'Probe vom '+esc(datDE(n.dat)):'noch keine Probe');
+  h+=kv(q?esc(q.no3)+' mg/l':'–','Nitrat in der Pflanze',q?'am '+esc(datDE(q.dat))+(q.bbch?' · BBCH '+esc(q.bbch):'')+(NE?' · '+NE.kurz:''):'Nitrat-Schnelltest')}
+ return h}
+function probeKnoepfe(s){return `<div class="tools" style="margin-top:8px"><button data-act="probeneu" data-typ="labor" data-f="ph">+ pH eintragen</button>${s.kultur&&istWG(s.kultur)?`<button data-act="probeneu" data-typ="nmin" data-f="nmin">+ Nmin eintragen</button><button data-act="probeneu" data-typ="pflanze" data-f="no3">+ Nitrat-Schnelltest</button>`:''}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="probeneu"]');if(!b)return;e.stopImmediatePropagation();const s=S[sel];if(!s)return;
+ s.mess=[...(s.mess||[]),{entwurf:true,typ:b.dataset.typ,dat:today(),nmin:'',ph:'',humus:'',p:'',k:'',mg:'',notiz:''}];const i=s.mess.length-1;tab='m';TAB_AUF=false;renderEditor();
+ const f=document.querySelector(`[data-l="mess"][data-i="${i}"] [data-x="${b.dataset.f}"]`);if(f){f.scrollIntoView({block:'center'});f.focus()}},true);
 /* ---------- pH und Kalk (19.12.) ----------
    Kalkbedarf: LfL Bayern, Basisdaten 2025 Tab. 8a (Mineralböden, Humus ≤ 4 %), dt CaO/ha je pH 4,0 … 7,2.
    Spalten: S, lS, sL, L/T (App-Bodenart s, ls, sl, l). Pufferung kg CaO je 0,1 pH = mittlere Steigung dieser Tabelle.
@@ -1451,8 +1469,8 @@ function chronik(s,r,row,sg){
  const RKkv=TSi.st&&!s.ernteIst?kv('≈ BBCH '+TSi.st.bbch,'Stadium rechnerisch',esc(TSi.st.name)+(TSi.st.next?` · ${esc(TSi.st.next.name)} in ca. ${f0(TSi.st.next.fehlt)} °C`:'')):'';
  const KWs=s.kultur&&!s.ernteIst&&tagListe().length?(krankWarn(null)?.liste||[]).filter(x=>x.fl.some(f=>f.id===sel)):[];
  const KWkv=KWs.length?kv((KWs[0].lv>=2?'🔴 ':'🟡 ')+esc(KWs[0].K.n.split(' (')[0]),'Krankheitsgefahr',KWs.length>1?'und '+esc(KWs.slice(1).map(x=>x.K.n.split(' (')[0]).join(', ')):'Details auf der Wetterseite'):'';
- const kurz=`<div class="steck">${kv(esc(sorteTxt(s)||'–'),'Sorte',esc(kul(s.kultur).n))}${kv(s.saatDat?esc(datDE(s.saatDat)):'–','Gesät',tg!=null&&tg>=0?`vor ${tg} Tagen`:'')}${kv(s.saatKoe?esc(s.saatKoe)+' Kö/m²':s.saatMenge?esc(s.saatMenge):'–','Saatstärke',s.saatKoe&&s.saatMenge?esc(s.saatMenge)+' kg/ha':'')}${kv(B[0]?'BBCH '+esc(B[0][1]):'–',RKkv?'Stadium beobachtet':'Stadium',B[0]?'am '+esc(datDE(B[0][0])):'')}${RKkv}${WZkv}${KWkv}${kv(r.oA+r.mN-r.bed>0.5?`<span class="neg">⚠ +${f0(r.oA+r.mN-r.bed)} kg</span>`:f0(nDarf)+' kg',r.oA+r.mN-r.bed>0.5?'N zu viel':'N darf noch',`P₂O₅ fehlt ${f0(Math.max(0,r.minP-r.mP))} kg`)}${kv(l?esc(l[1]):'–','Zuletzt',l?esc(datDE(l[0])):'')}${TSkv}</div>`;
- const ck=$('#cKurz');if(ck)ck.innerHTML=kurz+(s.kultur&&!SAEN_AUF?`<div class="tools" style="margin-top:8px"><button data-act="saenauf">${icoK(s.kultur,24)} Kultur ändern</button></div>`:'');
+ const kurz=`<div class="steck">${kv(esc(sorteTxt(s)||'–'),'Sorte',esc(kul(s.kultur).n))}${kv(s.saatDat?esc(datDE(s.saatDat)):'–','Gesät',tg!=null&&tg>=0?`vor ${tg} Tagen`:'')}${kv(s.saatKoe?esc(s.saatKoe)+' Kö/m²':s.saatMenge?esc(s.saatMenge):'–','Saatstärke',s.saatKoe&&s.saatMenge?esc(s.saatMenge)+' kg/ha':'')}${kv(B[0]?'BBCH '+esc(B[0][1]):'–',RKkv?'Stadium beobachtet':'Stadium',B[0]?'am '+esc(datDE(B[0][0])):'')}${RKkv}${WZkv}${KWkv}${phKv(s,kv)}${kv(r.oA+r.mN-r.bed>0.5?`<span class="neg">⚠ +${f0(r.oA+r.mN-r.bed)} kg</span>`:f0(nDarf)+' kg',r.oA+r.mN-r.bed>0.5?'N zu viel':'N darf noch',`P₂O₅ fehlt ${f0(Math.max(0,r.minP-r.mP))} kg`)}${kv(l?esc(l[1]):'–','Zuletzt',l?esc(datDE(l[0])):'')}${TSkv}</div>`;
+ const ck=$('#cKurz');if(ck)ck.innerHTML=kurz+probeKnoepfe(s)+(s.kultur&&!SAEN_AUF?`<div class="tools" style="margin-top:8px"><button data-act="saenauf">${icoK(s.kultur,24)} Kultur ändern</button></div>`:'');
  return `<h3>Verlauf</h3>
  ${E.length?`<div class="scroll"><table class="calc tl"><tbody>${E.map(e=>`<tr><td>${esc(e[0]?datDE(e[0]):'ohne Datum')}</td><td><span class="tag">${esc(e[1])}</span><br>${e[2]}${(e[4]||[]).length?`<div class="fotos" style="margin-top:6px">${e[4].map(id=>`<img class="thumb" style="width:48px;height:48px" src="/_blob/${esc(id)}" alt="Foto">`).join('')}</div>`:''}</td><td class="n">${e[3]!=null?eur(e[3]):''}</td></tr>`).join('')}<tr class="sum"><td></td><td>Erfasste Kosten je ha</td><td class="n">${eur(sum)}</td></tr><tr><td></td><td>für ${f1(h)} ha</td><td class="n">${eur(sum*h)}</td></tr></tbody></table></div>`:'<p class="note">Noch nichts eingetragen. Trag links Saat, Arbeitsgänge und Ernte ein. Düngung und Spritzungen erscheinen hier automatisch.</p>'}
  <div class="res" style="margin-top:14px"><div><b class="${r.db2<0?'neg':''}">${eur(r.db2)}</b><span>DB II je ha</span></div>${r.pacht?`<div><b class="${r.db3<0?'neg':''}">${eur(r.db3)}</b><span>nach Pacht</span></div>`:''}<div><b>${r.eIst?f1(r.eIst):f1(num(s.ertrag))}</b><span>dt/ha ${r.eIst?'geerntet':'erwartet'}</span></div></div>
@@ -1564,6 +1582,8 @@ document.addEventListener('input',ev=>{
  if(t.dataset.f&&t.dataset.f!=='jahr'&&t.type!=='checkbox'&&t.tagName==='INPUT'){const f=t.dataset.f;s[f]=t.type==='number'?t.value:t.value;if(f==='name'){$('#editor h2').textContent=s.name+' · '+kul(s.kultur).n}change()}
  else if(t.dataset.k){s.k=Object.assign({},s.k,{[t.dataset.k]:t.value});change()}
  else if(t.dataset.x){const r=t.closest('[data-l]'),L=r.dataset.l,i=+r.dataset.i,x=t.dataset.x;s[L]=s[L].map((o,j)=>j===i?Object.assign({},o,{[x]:t.type==='checkbox'?t.checked:t.value}):o);
+  if(x==='mdt'){s[L][i].m=t.value===''?'':String(num(t.value)*100);delete s[L][i].mdt}
+  if(L==='min'&&x==='d'&&r.closest('[data-gabe]')){change();renderEditor();return}
   if(L==='est'){if(x==='mod'){const m=EST[t.value];if(m)for(const [k,,d] of m.f)if(!['a','tkg'].includes(k)||s.est[i][k]===undefined||s.est[i][k]==='')s.est[i][k]=k==='a'&&s.est[i].a?s.est[i].a:k==='tkg'&&s.est[i].tkg?s.est[i].tkg:estDef(s,t.value,k,d);change();renderEditor();return}const e=r.querySelector('.estErg b');if(e)e.textContent=f1(estWert(s.est[i]))+' '+estEinh(s)}
   if(L==='psm'&&x==='mittel'&&!num(s.psm[i].preis)){const pr=psmNamen()[t.value];if(pr){s.psm[i].preis=pr;const pi=r.querySelector('[data-x=preis]');if(pi)pi.value=pr}}
   change()}
@@ -1930,20 +1950,22 @@ let DF={art:'min',edit:null};
 let LAST={};try{LAST=JSON.parse(localStorage.getItem('hofplaner-letzte')||'{}')||{}}catch(e){}
 function dfNeu(art){DF={art:art||DF.art||'min',edit:null,dat:today(),sel:new Set(),m:'',notiz:''};
  const l=LAST[DF.art];
- if(l&&(DF.art==='org'?ORGALL()[l.a]:DL().some(d=>d.id===l.d))){Object.assign(DF,l);return}
- if(DF.art==='org'){const o=ORG.rg;Object.assign(DF,{a:'rg',n:o[2],p:o[3],k:o[4],w:o[5]})}else{const R=lagerRest(),L=DL().filter(x=>(x.einheit==='l')===(DF.art==='fl')),d=L.find(x=>R[x.id])||L[0];DF.d=d?d.id:''}}
+ if(l&&(DF.art==='org'?ORGALL()[l.a]:DL().some(d=>d.id===l.d&&dfPasst(d,DF.art)))){Object.assign(DF,l);return}
+ if(DF.art==='org'){const o=ORG.rg;Object.assign(DF,{a:'rg',n:o[2],p:o[3],k:o[4],w:o[5]})}else{const R=lagerRest(),L=DL().filter(x=>dfPasst(x,DF.art)),d=L.find(x=>R[x.id])||L[0];DF.d=d?d.id:''}}
+function dfPasst(x,art){return art==='kalk'?isKalk(x):art==='fl'?x.einheit==='l':x.einheit!=='l'&&!isKalk(x)}
+const dfKg=()=>DF.art==='kalk'?num(DF.m)*100:DF.m;
 dfNeu('min');
 function renderDung(){
  const el=$('#dungForm');if(!el)return;
- const pr=DL().filter(d=>(d.einheit==='l')===(DF.art==='fl'));
- const o=ORGALL()[DF.a]||ORG.x,dd=dueng(DF.d),einh=DF.art==='org'?o[1]:dd.einheit==='l'?'l':'kg';
+ const pr=DL().filter(d=>dfPasst(d,DF.art));
+ const o=ORGALL()[DF.a]||ORG.x,dd=dueng(DF.d),einh=DF.art==='org'?o[1]:DF.art==='kalk'?'dt':dd.einheit==='l'?'l':'kg';
  el.innerHTML=`<h2>${DF.edit?'Düngung bearbeiten':'Neue Düngung'}</h2>
- <div class="tabs" role="tablist">${[['min','Mineralisch'],['fl','Flüssig'],['org','Organisch']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${DF.art===k}" data-dart="${k}">${l}</button>`).join('')}</div>
+ <div class="tabs" role="tablist">${[['min','Mineralisch'],['fl','Flüssig'],['org','Organisch'],['kalk','Kalk']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${DF.art===k}" data-dart="${k}">${l}</button>`).join('')}</div>
  <div class="form">
   <label>Datum<input type="date" data-df="dat" value="${esc(DF.dat)}"></label>
   ${DF.art==='org'
    ?`<label>Wirtschaftsdünger<select data-df="a">${Object.entries(ORGALL()).map(([k,v])=>`<option value="${k}" ${k===DF.a?'selected':''}>${esc(v[0])}</option>`).join('')}</select></label>`
-   :`<label>Dünger<select data-df="d">${dOpts(pr,DF.d)}</select></label>`}
+   :`<label>${DF.art==='kalk'?'Kalk':'Dünger'}<select data-df="d">${dOpts(pr,DF.d)}</select></label>`}
   <label>Menge (${esc(einh)}/ha)<input type="number" step="any" inputmode="decimal" data-df="m" value="${esc(DF.m)}"></label>
   ${DF.art==='org'?`<label>kg N gesamt je ${esc(einh)}<input type="number" step="any" inputmode="decimal" data-df="n" value="${esc(DF.n)}"></label>
   <label>Wirksamkeit %<input type="number" step="any" inputmode="decimal" data-df="w" value="${esc(DF.w)}"></label>
@@ -1953,7 +1975,7 @@ function renderDung(){
   <label>€ je ${esc(einh)} (Zukauf + Ausbringung)<input type="number" step="any" inputmode="decimal" data-df="eur" value="${esc(DF.eur??'')}"></label>`:''}
   <label>Bemerkung<input data-df="notiz" value="${esc(DF.notiz||'')}" placeholder="z. B. 1. Gabe, EC 25"></label>
  </div>
- ${DF.art==='org'?`<p class="note">Gehalte sind Richtwerte. Hast du eine Laboranalyse, trag deren Werte ein und speichere sie als eigenen Dünger. Dann stehen sie beim nächsten Mal zur Auswahl.</p><div class="tools"><input id="dfOrgName" placeholder="Name, z. B. Rindergülle Hof 2027" style="max-width:22em"><button type="button" data-dact="orgsave">Als eigenen Dünger speichern</button></div>`:pr.length?'':'<p class="warn">Für diese Art ist noch kein Dünger in deiner Liste. Leg ihn unten unter „Deine Mineraldünger“ an.</p>'}
+ ${DF.art==='org'?`<p class="note">Gehalte sind Richtwerte. Hast du eine Laboranalyse, trag deren Werte ein und speichere sie als eigenen Dünger. Dann stehen sie beim nächsten Mal zur Auswahl.</p><div class="tools"><input id="dfOrgName" placeholder="Name, z. B. Rindergülle Hof 2027" style="max-width:22em"><button type="button" data-dact="orgsave">Als eigenen Dünger speichern</button></div>`:DF.art==='kalk'?`<p class="note">Menge in dt je ha. Die Kalkwirkung geht in die pH-Rechnung des Schlags ein (Proben → pH und Kalk). Eigenen Kalk legst du im Lager mit „+ Neuen Kalk anlegen“ an.</p>${pr.length?'':'<p class="warn">Noch kein Kalk in deiner Liste.</p>'}`:pr.length?'':'<p class="warn">Für diese Art ist noch kein Dünger in deiner Liste. Leg ihn unten unter „Deine Mineraldünger“ an.</p>'}
  <h3 style="margin-top:16px">Auf welche Schläge?</h3>
  <div id="dfSchlaege">${schlagWahl(DF.sel)}</div>
  <p class="res" id="dfVor" style="display:block;font-weight:600"></p>
@@ -1975,13 +1997,14 @@ const nUeber=(s,plus=0)=>{try{const r=calc(s);return r.oA+r.mN+num(plus)-r.bed}c
 const nWarnTxt=(name,u)=>`⚠ ${name}: ${f0(u)} kg N über dem Bedarf nach DüV.`;
 function dfNaehr(){
  if(DF.art==='org'){const m=num(DF.m);return {n:m*num(DF.n),na:m*num(DF.n)*num(DF.w)/100,p:m*num(DF.p),k:m*num(DF.k),s:0}}
- const d=dueng(DF.d),kg=kgJe(d,DF.m),o=naehr(d,kg);return Object.assign(o,{na:o.n,kg})
+ const d=dueng(DF.d),kg=kgJe(d,dfKg()),o=naehr(d,kg);return Object.assign(o,{na:o.n,kg,kwv:kwVon(d)})
 }
 function dfVorschau(){
  const box=$('#dfSchlaege');if(!box)return;const {ha}=sumWahl(box),x=dfNaehr();
  const t=[`${f0(x.n)} kg N/ha`+(DF.art==='org'&&num(DF.eur)?` · ${eur(num(DF.m)*num(DF.eur))}/ha`:'')+(DF.art==='org'?` (davon ${f0(x.na)} anrechenbar)`:''),DF.art==='org'?[x.p?`${f0(x.p)} kg P₂O₅`:'',x.k?`${f0(x.k)} kg K₂O`:''].filter(Boolean).join(' · '):naehrTxt(Object.assign({},x,{n:0}))].filter(Boolean).join(' · ');
- const menge=num(DF.m)*ha,einh=DF.art==='org'?(ORGALL()[DF.a]||ORG.x)[1]:dueng(DF.d).einheit==='l'?'l':'kg';
- $('#dfVor').textContent=num(DF.m)?`${t}${ha?` · zusammen ${f1(menge)} ${einh} auf ${f1(ha)} ha`:''}`:'';
+ const menge=num(DF.m)*ha,einh=DF.art==='org'?(ORGALL()[DF.a]||ORG.x)[1]:DF.art==='kalk'?'dt':dueng(DF.d).einheit==='l'?'l':'kg';
+ const kwT=DF.art==='org'?'':x.kwv==null?' · Kalkwert fehlt':` · Kalkwirkung ${x.kwv*x.kg/100>=0?'+':'−'}${f0(Math.abs(x.kwv*x.kg/100))} kg CaO/ha`;
+ $('#dfVor').textContent=num(DF.m)?`${DF.art==='kalk'?'':t}${kwT}${ha?` · zusammen ${f1(menge)} ${einh} auf ${f1(ha)} ha`:''}`:'';
  let w=$('#dfWarn');if(!w){$('#dfVor').insertAdjacentHTML('afterend','<p class="warn" id="dfWarn" style="display:none"></p>');w=$('#dfWarn')}
  const W=num(DF.m)&&!DF.edit?gewaehlt(box).map(id=>[S[id],nUeber(S[id],x.na)]).filter(([,u])=>u>0.5):[];
  w.style.display=W.length?'block':'none';w.textContent=W.length?W.map(([s2,u])=>nWarnTxt(s2.name,u)).join(' ')+' Du kannst trotzdem speichern.':'';
@@ -1995,7 +2018,7 @@ function dfSpeichern(){
  const g='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),von=ME();
  for(const id of ids){const s=S[id];
   if(DF.art==='org')s.org=[...(s.org||[]),{a:DF.a,m:DF.m,n:DF.n,p:DF.p,k:DF.k,w:DF.w,...Object.fromEntries(ORG_X.map(([f])=>[f,DF[f]??''])),eur:DF.eur??'',dat:DF.dat,g,t:tNeu,notiz:DF.notiz||'',...(von?{von}:{})}];
-  else s.min=[...(s.min||[]),{d:DF.d,m:DF.m,dat:DF.dat,g,t:tNeu,notiz:DF.notiz||'',...(von?{von}:{})}];
+  else s.min=[...(s.min||[]),{d:DF.d,m:DF.art==='kalk'?String(num(DF.m)*100):DF.m,dat:DF.dat,g,t:tNeu,notiz:DF.notiz||'',...(von?{von}:{})}];
   save(id)}
  LAST[DF.art]=DF.art==='org'?{a:DF.a,m:DF.m,n:DF.n,p:DF.p,k:DF.k,w:DF.w,...Object.fromEntries(ORG_X.map(([f])=>[f,DF[f]]))}:{d:DF.d,m:DF.m};try{localStorage.setItem('hofplaner-letzte',JSON.stringify(LAST))}catch(e){}
  const n=ids.length,art=DF.art,uw=ids.map(id=>[S[id],nUeber(S[id])]).filter(([,u])=>u>0.5);dfNeu(art);renderAll();renderDung();$('#dfMsg').textContent=`Gespeichert für ${n} ${n===1?'Schlag':'Schläge'}.`+(uw.length?' '+uw.map(([s2,u])=>nWarnTxt(s2.name,u)).join(' '):'');
@@ -2004,9 +2027,9 @@ function renderDungListe(){
  const el=$('#dungListe');if(!el)return;const G=sammle(['min','org']);
  el.innerHTML=G.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Art</th><th>Dünger</th><th class="n">Menge/ha</th><th class="n">N/ha</th><th>Schläge</th><th class="n">Fläche</th><th></th></tr></thead><tbody>${G.map((gr,gi)=>{
   const x=gr.items[0].x,org=gr.L==='org',d=org?null:dueng(x.d),o=org?(ORGALL()[x.a]||ORG.x):null;
-  const name=org?o[0]:d.name,einh=org?o[1]:d.einheit==='l'?'l':'kg',n=org?num(x.m)*num(x.n):kgJe(d,x.m)*num(d.n)/100;
+  const kk=!org&&isKalk(d),name=org?o[0]:d.name,einh=org?o[1]:kk?'dt':d.einheit==='l'?'l':'kg',n=org?num(x.m)*num(x.n):kgJe(d,x.m)*num(d.n)/100;
   const ha=gr.items.reduce((a,it)=>a+num(it.s.ha),0);
-  return `<tr style="cursor:default"><td>${esc(datDE(gr.dat))}</td><td>${org?'Organisch':einh==='l'?'Flüssig':'Mineralisch'}</td><td><b>${esc(name)}</b>${x.notiz?`<br><span class="note">${esc(x.notiz)}</span>`:''}</td><td class="n">${f1(num(x.m))} ${esc(einh)}</td><td class="n">${f0(n)} kg</td><td>${gr.items.map(it=>esc(it.s.name)).join(', ')}${x.von?`<br><span class="note">von ${esc(String(x.von).split('@')[0])}</span>`:''}</td><td class="n">${f1(ha)} ha</td><td><div class="tools" style="flex-wrap:nowrap"><button data-dact="edit" data-gi="${gi}" aria-label="Bearbeiten">✎</button><button class="del" data-dact="del" data-gi="${gi}" aria-label="Löschen">✕</button></div></td></tr>`}).join('')}</tbody></table></div>`
+  return `<tr style="cursor:default"><td>${esc(datDE(gr.dat))}</td><td>${org?'Organisch':kk?'Kalk':einh==='l'?'Flüssig':'Mineralisch'}</td><td><b>${esc(name)}</b>${x.notiz?`<br><span class="note">${esc(x.notiz)}</span>`:''}</td><td class="n">${f1(num(x.m)/(kk?100:1))} ${esc(einh)}</td><td class="n">${f0(n)} kg</td><td>${gr.items.map(it=>esc(it.s.name)).join(', ')}${x.von?`<br><span class="note">von ${esc(String(x.von).split('@')[0])}</span>`:''}</td><td class="n">${f1(ha)} ha</td><td><div class="tools" style="flex-wrap:nowrap"><button data-dact="edit" data-gi="${gi}" aria-label="Bearbeiten">✎</button><button class="del" data-dact="del" data-gi="${gi}" aria-label="Löschen">✕</button></div></td></tr>`}).join('')}</tbody></table></div>`
  :'<div class="empty">Für dieses Erntejahr ist noch keine Düngung eingetragen.</div>';
  el._G=G;
 }
@@ -2025,7 +2048,7 @@ $('#dung').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(a==='orgsave'){const nm=$('#dfOrgName').value.trim()||((ORGALL()[DF.a]||ORG.x)[0]+' (eigene Werte)');const id='o'+Date.now().toString(36);P.org=[...(P.org||[]),{id,name:nm,einheit:(ORGALL()[DF.a]||ORG.x)[1],n:num(DF.n),p:num(DF.p),k:num(DF.k),w:num(DF.w),...Object.fromEntries(ORG_X.map(([f])=>[f,DF[f]!=null&&DF[f]!==''?DF[f]:orgDef(ORGALL()[DF.a],f)]))}];DF.a=id;save('preise');renderDung();renderOL(true);$('#dfMsg').textContent='„'+nm+'“ gespeichert. Du findest ihn jetzt in der Auswahl.'}
  else if(a==='abbr'){dfNeu();renderDung()}
  else{const gr=$('#dungListe')._G[+b.dataset.gi];if(!gr)return;
-  if(a==='edit'){const x=gr.items[0].x,org=gr.L==='org';DF={art:org?'org':dueng(x.d).einheit==='l'?'fl':'min',edit:gr,dat:x.dat||today(),sel:new Set(gr.items.map(i=>i.sid)),m:x.m,notiz:x.notiz||'',d:x.d,a:x.a,n:x.n,p:x.p,k:x.k,w:x.w,...(org?Object.fromEntries(ORG_X.map(([f])=>[f,x[f]??''])):{}),eur:x.eur??''};renderDung();$('#dungForm').scrollIntoView({block:'start'})}
+  if(a==='edit'){const x=gr.items[0].x,org=gr.L==='org';DF={art:org?'org':isKalk(dueng(x.d))?'kalk':dueng(x.d).einheit==='l'?'fl':'min',edit:gr,dat:x.dat||today(),sel:new Set(gr.items.map(i=>i.sid)),m:!org&&isKalk(dueng(x.d))?String(num(x.m)/100):x.m,notiz:x.notiz||'',d:x.d,a:x.a,n:x.n,p:x.p,k:x.k,w:x.w,...(org?Object.fromEntries(ORG_X.map(([f])=>[f,x[f]??''])):{}),eur:x.eur??''};renderDung();$('#dungForm').scrollIntoView({block:'start'})}
   else if(a==='del'){if(b.dataset.sure){gruppeLoeschen(gr);renderAll();renderDung()}else{b.dataset.sure=1;b.textContent='Löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕'}},4000)}}}
 });
 
@@ -2962,7 +2985,10 @@ function ballSum(){const L=lagerBallen();if(!L.length)return '<p class="note" st
 function confirmLoesch(b,n,c){if(b.dataset.sicher!=='1'){b.dataset.sicher='1';b.textContent='Wirklich?';status(`${n} wird noch ${c}× verwendet (Düngung/Lager). Zum Löschen nochmal drücken.`);setTimeout(()=>{if(b.isConnected){b.dataset.sicher='';b.textContent='✕'}},4000);return false}return true}
 function neuDuengerHTML(){const v=k=>esc(NEUD[k]??''),z=(k,l)=>`<label>${l}<input type="number" step="any" inputmode="decimal" data-nd="${k}" value="${v(k)}"></label>`;
  const liste=(()=>{const std=new Set(DEF_D.map(d=>d.id)),L=DL().map((d,i)=>[d,i]).filter(([d])=>!std.has(d.id));return L.length?`<h3 style="margin-top:14px">Meine Dünger</h3>`+tabelle(L.map(([d,i])=>`<tr data-di2="${i}"><td><b>${esc(d.name)}</b></td><td>${NAE.filter(([k])=>num(d[k])).map(([k,l])=>f1(num(d[k]))+' % '+l).join(', ')||'–'}</td><td>${d.einheit==='l'?'flüssig':'fest'}</td><td><button class="del" data-la="nddel" aria-label="Dünger löschen">✕</button></td></tr>`).join(''),['Dünger','Gehalte','Form','']):''})();
- if(!NEU_AUF.d)return `<button class="go" data-la="ndauf" style="margin-left:8px">+ Neuen Dünger anlegen</button>${liste}`;
+ if(!NEU_AUF.d)return `<button class="go" data-la="ndauf" style="margin-left:8px">+ Neuen Dünger anlegen</button><button class="go" data-la="ndkauf" style="margin-left:8px">+ Neuen Kalk anlegen</button>${liste}`;
+ if(NEUD.kalk){const auto=num(NEUD.ca)+1.39*num(NEUD.mg);return `<div class="neuprod lneu"><h3>Neuen Kalk anlegen</h3><p class="note" style="display:block">Gehalte stehen auf dem Sack bzw. Lieferschein. Der Kalkwert (Neutralisationswert, „basisch wirksame Bestandteile“ in % CaO) bestimmt, wie stark der Kalk den pH hebt. Leer lassen = CaO + 1,39 × MgO.</p>
+ <div class="npgrid"><label class="npname">Name<input data-nd="name" value="${v('name')}" placeholder="z. B. Kohlensaurer Kalk Werk X"></label>${z('ca','% CaO')}${z('mg','% MgO')}<label>Kalkwert % CaO<input type="number" step="any" inputmode="decimal" data-nd="kw" value="${v('kw')}" placeholder="${auto?f1(auto):'z. B. 50'}"></label>${z('preis','€/dt')}</div>
+ <div class="tools"><button class="go" data-la="ndok">Speichern</button><button data-la="ndzu">Abbrechen</button></div></div>${liste}`}
  return `<div class="neuprod lneu"><h3>Neuen Dünger anlegen</h3><p class="note" style="display:block">Name und Gehalte in Prozent. Der Dünger wird gespeichert und steht danach überall zur Auswahl (Düngung, Schlag, Lager, Preise).</p>
  <div class="npgrid"><label class="npname">Name<input data-nd="name" value="${v('name')}" placeholder="z. B. YaraMila 15-15-15"></label>
  <label>Form<select data-nd="einheit"><option value="kg" ${NEUD.einheit!=='l'?'selected':''}>fest (kg)</option><option value="l" ${NEUD.einheit==='l'?'selected':''}>flüssig (l)</option></select></label>
@@ -3044,13 +3070,14 @@ $('#lagerSeite').addEventListener('click',e=>{const b=e.target.closest('button')
  else if(a==='ok'){const T=b.closest('[data-li]').dataset.lt;let x=LAG_NEU[T];if(!x)return;if(!num(x.m)){status('Bitte erst eine Menge eintragen');const m=b.closest('[data-li]').querySelector('[data-lf=m]');if(m)m.focus();return}if(T==='psm'){const ar=x.arten,mm=mittelVon(x.mittel);if(ar&&ar.length&&String(x.mittel||'').trim()){if(mm)P.mittel=(P.mittel||[]).map(y=>y===mm?Object.assign({},y,{arten:[...ar],art:ar[0]}):y);else P.mittel=[...(P.mittel||[]),{id:'pm'+Date.now().toString(36),name:String(x.mittel).trim(),wirk:'',art:ar[0],arten:[...ar],einh:x.einh||'l',preis:num(x.preis)||'',gegen:''}];save('preise')}x=Object.assign({},x);delete x.arten}LAG[T]=[...(LAG[T]||[]),x];delete LAG_NEU[T];save('lager');renderLager();status('Im Lager eingebucht')}
  else if(a==='ndok'){const n=String(NEUD.name||'').trim();if(!n){status('Bitte einen Namen eintragen');const f=document.querySelector('[data-nd=name]');if(f)f.focus();return}
   if(DL().some(d=>nk(d.name)===nk(n))){status('Einen Dünger mit diesem Namen gibt es schon');return}
-  const d={id:'d'+Date.now().toString(36),name:n,einheit:NEUD.einheit==='l'?'l':'kg',preis:num(NEUD.preis)};if(d.einheit==='l')d.dichte=num(NEUD.dichte)||1.3;for(const [k] of NAE)d[k]=num(NEUD[k]);if(NEUD.kw!=null&&NEUD.kw!=='')d.kw=num(NEUD.kw);
+  const d={id:'d'+Date.now().toString(36),name:n,einheit:NEUD.einheit==='l'?'l':'kg',preis:num(NEUD.preis)};if(d.einheit==='l')d.dichte=num(NEUD.dichte)||1.3;for(const [k] of NAE)d[k]=num(NEUD[k]);if(NEUD.kw!=null&&NEUD.kw!=='')d.kw=num(NEUD.kw);if(NEUD.kalk){d.kalk=true;if(d.kw==null)d.kw=Math.round((num(d.ca)+1.39*num(d.mg))*10)/10}
   P.duenger=[...DL(),d];save('preise');NEUD={einheit:'kg'};NEU_AUF.d=0;renderLager();status(`${n} gespeichert`)}
  else if(a==='nmok'){const n=String(NEUM.name||'').trim();if(!n){status('Bitte einen Namen eintragen');const f=document.querySelector('[data-nm=name]');if(f)f.focus();return}
   if((P.mittel||[]).some(x=>nk(x.name)===nk(n))){status('Ein Mittel mit diesem Namen gibt es schon');return}
   P.mittel=[...(P.mittel||[]),{id:'pm'+Date.now().toString(36),name:n,wirk:String(NEUM.wirk||'').trim(),art:(NEUM.arten||[])[0]||'',arten:[...(NEUM.arten||[])],einh:NEUM.einh||'l',preis:num(NEUM.preis)||'',gegen:String(NEUM.gegen||'').trim()}];save('preise');const lm=num(NEUM.lm),le=NEUM.einh||'l';if(lm>0){LAG.psm=[...(LAG.psm||[]),{dat:today(),mittel:n,m:NEUM.lm,einh:NEUM.einh||'l',preis:NEUM.preis||''}];save('lager')}NEUM={einh:'l'};NEU_AUF.m=0;renderLager();status(lm>0?`${n} gespeichert, ${f1(lm)} ${le} im Lager`:`${n} gespeichert`)}
  else if(a==='ndauf'||a==='nmauf'){const k=a[1];NEU_AUF[k]=1;renderLager();const f=document.querySelector(k==='d'?'[data-nd=name]':'[data-nm=name]');if(f){f.scrollIntoView({block:'center'});f.focus()}}
  else if(a==='ndzu'){NEU_AUF.d=0;NEUD={einheit:'kg'};renderLager()}
+ else if(a==='ndkauf'){NEU_AUF.d=1;NEUD={einheit:'kg',kalk:1};renderLager();const f=document.querySelector('[data-nd=name]');if(f){f.scrollIntoView({block:'center'});f.focus()}}
  else if(a==='nmzu'){NEU_AUF.m=0;NEUM={einh:'l'};renderLager()}
  else if(a==='nddel'){const i=+b.closest('[data-di2]').dataset.di2,d=DL()[i];if(!d)return;const n=Object.values(S).reduce((c,t)=>c+(t.min||[]).filter(g=>g.d===d.id).length,0)+(LAG.duenger||[]).filter(x=>x.d===d.id).length;
   if(n&&!confirmLoesch(b,d.name,n))return;P.duenger=DL().filter((_,j)=>j!==i);save('preise');renderLager();status(`${d.name} gelöscht`)}
@@ -3188,7 +3215,7 @@ zeigeView('ueb');
    S=fresh;if(pr&&!timers.preise){P=Object.assign(clone(pr),{pN:num(pr.pN),pP:num(pr.pP),pK:num(pr.pK),duenger:Array.isArray(pr.duenger)?clone(pr.duenger):clone(DEF_D),masch:Array.isArray(pr.masch)?clone(pr.masch):clone(DEF_M),tbas:pr.tbas?clone(pr.tbas):{},angebote:Array.isArray(pr.angebote)?clone(pr.angebote):[],kombi:Array.isArray(pr.kombi)?clone(pr.kombi):clone(DEF_K)});delete P.typ;if(ensureDefK()|ensureLBM()|ensureK6()|ensureK7()|ensureK8()|ensureK9()|ensureD2()|ensureD3()|ensureZeit())save('preise')}else if(!pr){ensureLBM();ensureK6();ensureK7();ensureK8();ensureK9()}
    if(VIEW==='masch'&&!$('#maschSeite').contains(document.activeElement))renderMasch();
    live=!snap.metadata||!snap.metadata.fromCache;
-   status('Gespeichert auf diesem Gerät · Stand 19.12. 21:15');
+   status('Gespeichert auf diesem Gerät · Stand 19.12. 21:25');
    renderAll();
    if(sel&&!$('#editor').contains(document.activeElement))renderEditor();
   },err=>{clearTimeout(to);status('Laden fehlgeschlagen: '+(err&&err.message||err))});
