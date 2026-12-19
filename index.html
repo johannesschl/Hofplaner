@@ -221,12 +221,19 @@ header{position:sticky;top:0;z-index:40}#nav{top:var(--hh,0px)}
 .bbgrid button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;min-height:0;font-weight:400;font-size:12px;line-height:1.2;background:#fff}
 .bbgrid button b{font-size:15px}
 .bbgrid button[aria-pressed=true]{outline:3px solid var(--pos,#2f7d32)}
+main.wrap{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+.fab,.undo{bottom:calc(16px + env(safe-area-inset-bottom))}
+button{hyphens:none;-webkit-hyphens:none}
 @media(max-width:700px){
+ input[type=date]{min-width:0;width:100%;max-width:100%;-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box}
+ .lrow,.org{column-gap:12px;row-gap:12px}
+ .lrow.cm{grid-template-columns:repeat(2,minmax(0,1fr))}.lrow.cm>label:nth-of-type(3){grid-column:1/-1}.lrow.cm>div{grid-column:1/-1}.lrow.cm>div .tools{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .empty{padding:20px 0}.empty br{display:none}.empty button{display:flex;align-items:center;justify-content:center;width:100%;margin:10px 0 0;min-height:52px}
  .tools{align-items:stretch}
  .tools>button,.tools>.go,.tools>label.knopf{min-height:48px}
  .unten .tools>button{width:100%;height:100%}
  .abschn-in>button,.abschn-in>.go,#lagerSeite .abschn-in button[data-la$="auf"],#lagerSeite .abschn-in button[data-la$="neu"]{display:flex;align-items:center;justify-content:center;width:100%;margin:8px 0 0!important;min-height:48px}
- .org .x,.lrow>.del,.lrow>.x.del{grid-column:auto;justify-self:end;align-self:end;width:48px;min-height:44px}
+ .org .x,.lrow>.del,.lrow>.x.del{grid-column:1/-1;justify-self:end;align-self:end;width:48px;min-height:44px}
  .fotos>button{min-height:44px;padding:0 14px}
  .mmtab thead{display:none}.mmtab table,.mmtab tbody{display:block}.mmtab tr{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:4px 8px;padding:10px 0;border-bottom:1px solid var(--line)}.mmtab td{display:block;border:0;padding:0;text-align:left!important}.mmtab td:nth-child(3){grid-column:1/-1;grid-row:3}.mmtab td:nth-child(5){grid-column:2;grid-row:1}.mmtab td:nth-child(2),.mmtab td:nth-child(4){grid-column:1;font-size:13px;color:var(--mute)}
  .chips .chip{font-size:14px;min-height:40px;padding:0 10px;hyphens:none;-webkit-hyphens:none}
@@ -549,16 +556,25 @@ function ensureDefK(){let ch=false;if(Array.isArray(P.kombi)&&!P.kombiV){const i
  const nm=DEF_M.filter(m=>!mids.has(m.id));if(nm.length&&Array.isArray(P.masch))P.masch=[...P.masch,...clone(nm)];
  P.kombi=[...P.kombi,...clone(DEF_K.filter(k=>!ids.has(k.id)))];P.kombiV=2;ch=true}return ch}
 /* P/K-Überhang aus dem Vorjahr (19.12.): was mehr gedüngt als abgefahren wurde, bleibt im Boden und zählt für die Folgekultur.
-   P und K wandern kaum nach unten. Mit Bodenbearbeitung (Pflug, Grubber, Kreiselegge, Scheibenegge) wird der Überhang eingemischt → 100 %, sonst bleibt er oben liegen → 50 %. */
+   Johannes 19.12.: K und Mg wirken das ganze Jahr für die Kultur, ins Folgejahr nur der Überschuss (gedüngt − Abfuhr). P vor der Saat genauso; P in den stehenden Bestand zählt nicht für die Kultur, sondern voll fürs Folgejahr. Keine Halbierung (er grubbert immer). */
 const BB_RX=/pflug|grubber|kreisel|scheibenegge|fräse|spaten/i;
 function pachtVon(s){let x=s;for(let i=0;i<15&&x;i++){if(x.pacht!=null&&String(x.pacht).trim()!=='')return {v:num(x.pacht),eigen:x===s,jahr:x.jahr};x=vjSchlag(x)}return {v:0,eigen:true,jahr:null}}
 function vjSchlag(s){const j=+s.jahr-1;let best=null;for(const [id,x] of Object.entries(S))if(+x.jahr===j&&x.typ!=='x'&&(id===s.vonId||(x.name||'').trim()&&(x.name||'').trim()===(s.name||'').trim()))best=x;return best}
 function bodenBearb(s){if(!s)return false;try{for(const a of [...(s.ag||[]),...autoAg(s)]){let ns=[];if(a.kombi){const k=KL2().find(y=>y.id===a.kombi);if(k)ns=[k.name,(masch(k.g)||{}).name,(masch(k.g2)||{}).name]}else ns=[(masch(a.g)||{}).name,(masch(a.g2)||{}).name,a.was];if(ns.some(n=>n&&BB_RX.test(n)))return true}}catch(e){}return false}
 let VJ_TIEFE=0;
+
+/* Unvermeidbare Auswaschung je Jahr nach DLG-Merkblatt 349 „Grunddüngung effizient gestalten“, Tab. 3.1 (K2O) und 3.2 (MgO), Ackerland Gehaltsklasse C. P: praktisch keine Auswaschung. */
+const BODEN=[['s','Sand oder Moor'],['ls','Lehmiger oder schluffiger Sand'],['sl','Stark lehmiger Sand'],['l','Lehm, Schluff, Ton (sonstige)']];
+const AUSW_K={s:[30,40,50],ls:[20,30,40],sl:[10,15,20],l:[3,5,10]},AUSW_MG={leicht:[35,40,45],schwer:[40,60,80]};
+const NIED=[['1','unter 600 mm'],['2','600–750 mm'],['3','über 750 mm']];
+function erbeVon(s,f){let x=s;for(let i=0;i<15&&x;i++){if(x[f]!=null&&String(x[f])!=='')return {v:x[f],eigen:x===s,jahr:x.jahr};x=vjSchlag(x)}return null}
+function niedAuto(){const T=W.tage||{},J={};for(const d of Object.keys(T)){const y=d.slice(0,4);(J[y]=J[y]||{n:0,r:0}).n++;J[y].r+=num(T[d].r)}const V=Object.values(J).filter(o=>o.n>=330);if(!V.length)return null;return V.reduce((a,o)=>a+o.r,0)/V.length}
+function auswasch(s){const b=erbeVon(s,'bodenart'),bo=b?b.v:'l',nE=erbeVon(s,'nied'),mm=niedAuto(),ni=nE?+nE.v:(mm!=null?(mm<600?1:mm<=750?2:3):2);
+ return {k:AUSW_K[bo][ni-1],mg:AUSW_MG[bo==='s'||bo==='ls'?'leicht':'schwer'][ni-1],bo,boGesetzt:!!b,ni,mm,niAuto:!nE}}
 function pkVorjahr(s){const v=vjSchlag(s);if(!v||VJ_TIEFE>4)return {p:0,k:0,v:null};VJ_TIEFE++;try{const r=calc(v),c=r.c,e=num(v.ernteIst)||(v.schnitt||[]).reduce((a,x)=>a+num(x.m),0)||num(v.ertrag);
- const abP=e*(c.p+(v.stroh?c.ps:0)),abK=e*(c.kk+(v.stroh?c.ks:0)),abMg=e*(MGE[c.g]||.2),zuP=r.oP+r.mP+r.vjP,zuK=r.oK+r.mK+r.vjK,zuMg=r.mMg+r.vjMg,f=bodenBearb(s)||bodenBearb(v)?1:.5;
- const restP=Math.max(0,zuP-abP),restK=Math.max(0,zuK-abK),restMg=Math.max(0,zuMg-abMg);
- return {p:(restP+r.vegP)*f,k:(restK+r.vegK)*f,mg:(restMg+r.vegMg)*f,v,f,zuP,zuK,zuMg,abP,abK,abMg,restP,restK,restMg,vegP:r.vegP,vegK:r.vegK,vegMg:r.vegMg}}finally{VJ_TIEFE--}}
+ const abP=e*(c.p+(v.stroh?c.ps:0)),abK=e*(c.kk+(v.stroh?c.ks:0)),abMg=e*(MGE[c.g]||.2),zuP=r.oP+r.mP+r.vjP,zuK=r.oK+r.mK+r.vjK,zuMg=r.mMg+r.vjMg,f=1;
+ const AW=auswasch(s),restP=Math.max(0,zuP-abP),restK=Math.max(0,zuK+r.vegK-abK-AW.k),restMg=Math.max(0,zuMg+r.vegMg-abMg-AW.mg);
+ return {p:restP+r.vegP,k:restK,mg:restMg,AW,v,f,zuP,zuK,zuMg,abP,abK,abMg,restP,restK,restMg,vegP:r.vegP,vegK:r.vegK,vegMg:r.vegMg}}finally{VJ_TIEFE--}}
 function calc(s){
  const c=kul(s.kultur),g=GR[c.g],diff=num(s.ertrag)-c.ref;
  let zu=diff>=0?Math.min(40,diff/g.s*g.z):diff/g.s*g.a;
@@ -569,7 +585,7 @@ function calc(s){
  const rot=s.rot?roh*.2:0,bed=roh-rot;
  let oN=0,oA=0,oP=0,oK=0;
  const vorS=g=>g.imBestand?false:(!s.saatDat||!g.dat||g.dat<s.saatDat);let vegP=0,vegK=0,vegMg=0;
- for(const o of s.org||[]){const m=num(o.m);oN+=m*num(o.n);oA+=m*num(o.n)*num(o.w)/100;if(vorS(o)){oP+=m*num(o.p);oK+=m*num(o.k)}else{vegP+=m*num(o.p);vegK+=m*num(o.k)}}
+ for(const o of s.org||[]){const m=num(o.m);oN+=m*num(o.n);oA+=m*num(o.n)*num(o.w)/100;oK+=m*num(o.k);if(vorS(o))oP+=m*num(o.p);else vegP+=m*num(o.p)}
  const minN=Math.max(0,bed-oA);
  const e=num(s.ertrag);
  const pB=e*(c.p+(s.stroh?c.ps:0))*KL[s.pk],kB=e*(c.kk+(s.stroh?c.ks:0))*KL[s.kk];
@@ -578,7 +594,7 @@ function calc(s){
  const minP=Math.max(0,pB-oP-zfP-vjP),minK=Math.max(0,kB-oK-zfK-vjK);
 
  let mN=0,mP=0,mK=0,mS=0,mMg=0,mKost=0;
- const nae={};for(const [k] of NAE)nae[k]=0;for(const g of s.min||[]){const d=dueng(g.d),kg=kgJe(d,g.m),o=naehr(d,kg),v=vorS(g);for(const k in o){if(!v&&(k==='p'||k==='k'||k==='mg')){if(k==='p')vegP+=o[k];else if(k==='k')vegK+=o[k];else vegMg+=o[k]}else nae[k]+=o[k]}}
+ const nae={};for(const [k] of NAE)nae[k]=0;for(const g of s.min||[]){const d=dueng(g.d),kg=kgJe(d,g.m),o=naehr(d,kg),v=vorS(g);for(const k in o){if(!v&&k==='p')vegP+=o[k];else nae[k]+=o[k]}}
  for(const g of s.min||[]){const d=dueng(g.d),kg=kgJe(d,g.m),v=vorS(g);mN+=kg*num(d.n)/100;if(v){mP+=kg*num(d.p)/100;mK+=kg*num(d.k)/100;mMg+=kg*num(d.mg)/100}mS+=kg*num(d.s)/100;mKost+=kg/100*num(d.preis)}
  const hasMin=(s.min||[]).length>0;
  const dung=hasMin?mKost:minN*P.pN+minP*P.pP+minK*P.pK;
@@ -1246,8 +1262,8 @@ function renderEditor(){
   </div>
   <h3 style="margin-top:14px">Nachlieferung aus Zwischenfrucht und Ernteresten</h3>
   <div class="form">${inp('zfP','P₂O₅ (kg/ha)',s.zfP||'')}${inp('zfK','K₂O (kg/ha)',s.zfK||'')}${inp('zfS','S (kg/ha)',s.zfS||'')}</div>
-  <p class="note">Was die Zwischenfrucht oder liegengebliebene Erntereste aufgenommen haben und beim Verrotten wieder freigeben, z. B. aus einer Pflanzenanalyse oder Aufwuchs × Gehalt. Wird vom Bedarf abgezogen. Stickstoff ist über Vor- und Zwischenfrucht schon nach DüV berücksichtigt.</p>${(()=>{const r=calc(s),V=r.VJ;const veg=r.vegP>0.5||r.vegK>0.5||r.vegMg>0.5?`<p class="note" style="display:block;margin-top:10px"><b>Nach der Saat in den Bestand gestreut:</b> ${f0(r.vegP)} kg P₂O₅, ${f0(r.vegK)} kg K₂O, ${f0(r.vegMg)} kg MgO je ha. Das zählt nicht für ${esc(kul(s.kultur).n||'diese Kultur')}, sondern für die Folgekultur ${+s.jahr+1}.</p>`:'';if(!V||!V.v)return veg+`<h3 style="margin-top:14px">Überhang aus dem Vorjahr</h3><p class="note" style="display:block">Kein Schlag „${esc(s.name||'')}“ im Erntejahr ${+s.jahr-1} gefunden. Gibt es ihn, rechnet die App den P- und K-Überhang von dort automatisch an.</p>`;
-   return veg+`<h3 style="margin-top:14px">Überhang aus dem Vorjahr (${esc(kul(V.v.kultur).n||'–')}, ${+s.jahr-1})</h3><table class="calc"><tbody><tr><td></td><td class="n"><b>P₂O₅</b></td><td class="n"><b>K₂O</b></td><td class="n"><b>MgO</b></td></tr><tr><td>Vor der Saat gedüngt (inkl. Überhang davor)</td><td class="n">${f0(V.zuP)}</td><td class="n">${f0(V.zuK)}</td><td class="n">${f0(V.zuMg)}</td></tr><tr><td>Mit der Ernte abgefahren</td><td class="n">−${f0(V.abP)}</td><td class="n">−${f0(V.abK)}</td><td class="n">−${f0(V.abMg)}</td></tr><tr><td>Rest im Boden</td><td class="n">${f0(V.restP)}</td><td class="n">${f0(V.restK)}</td><td class="n">${f0(V.restMg)}</td></tr><tr><td>In den stehenden Bestand gestreut (zählt erst jetzt)</td><td class="n">+${f0(V.vegP)}</td><td class="n">+${f0(V.vegK)}</td><td class="n">+${f0(V.vegMg)}</td></tr><tr><td>Angerechnet in kg/ha (${V.f===1?'100 %, Boden bearbeitet':'50 %, keine Bodenbearbeitung eingetragen'})</td><td class="n"><b>${f0(r.vjP)}</b></td><td class="n"><b>${f0(r.vjK)}</b></td><td class="n"><b>${f0(r.vjMg)}</b></td></tr></tbody></table><p class="note" style="display:block">Phosphor und Kali bleiben fast dort liegen, wo sie gestreut wurden. Was im Vorjahr nicht abgefahren wurde, wird vom Bedarf abgezogen. Was nach der Saat in den stehenden Bestand gestreut wurde, zählt nicht für die Kultur, sondern ganz für die nächste. Mit Pflug, Grubber oder Kreiselegge kommt es in den Wurzelraum und zählt ganz, ohne Bodenbearbeitung nur zur Hälfte. Ein Minus im Vorjahr wird nicht aufgeschlagen. Stickstoff und Schwefel werden nicht übertragen, die wandern oder werden ausgewaschen.</p>`})()}`);
+  <p class="note">Was die Zwischenfrucht oder liegengebliebene Erntereste aufgenommen haben und beim Verrotten wieder freigeben, z. B. aus einer Pflanzenanalyse oder Aufwuchs × Gehalt. Wird vom Bedarf abgezogen. Stickstoff ist über Vor- und Zwischenfrucht schon nach DüV berücksichtigt.</p>${(()=>{const r=calc(s),V=r.VJ;const veg=r.vegP>0.5?`<p class="note" style="display:block;margin-top:10px"><b>Nach der Saat in den Bestand gestreut:</b> ${f0(r.vegP)} kg P₂O₅ je ha. Das zählt nicht für ${esc(kul(s.kultur).n||'diese Kultur')}, sondern für die Folgekultur ${+s.jahr+1}.</p>`:'';if(!V||!V.v)return veg+`<h3 style="margin-top:14px">Überhang aus dem Vorjahr</h3><p class="note" style="display:block">Kein Schlag „${esc(s.name||'')}“ im Erntejahr ${+s.jahr-1} gefunden. Gibt es ihn, rechnet die App den P- und K-Überhang von dort automatisch an.</p>`;
+   return veg+`<h3 style="margin-top:14px">Überhang aus dem Vorjahr (${esc(kul(V.v.kultur).n||'–')}, ${+s.jahr-1})</h3><table class="calc"><tbody><tr><td></td><td class="n"><b>P₂O₅</b></td><td class="n"><b>K₂O</b></td><td class="n"><b>MgO</b></td></tr><tr><td>Gedüngt für die Kultur (P vor der Saat, K und Mg das ganze Jahr, inkl. Übertrag davor)</td><td class="n">${f0(V.zuP)}</td><td class="n">${f0(V.zuK)}</td><td class="n">${f0(V.zuMg)}</td></tr><tr><td>Mit der Ernte abgefahren</td><td class="n">−${f0(V.abP)}</td><td class="n">−${f0(V.abK)}</td><td class="n">−${f0(V.abMg)}</td></tr><tr><td>Auswaschung über Winter (${esc((BODEN.find(x=>x[0]===V.AW.bo)||["",""])[1])}${V.AW.boGesetzt?"":", Bodenart nicht gewählt"}, ${esc((NIED.find(x=>x[0]===String(V.AW.ni))||["",""])[1])})</td><td class="n">0</td><td class="n">−${f0(V.AW.k)}</td><td class="n">−${f0(V.AW.mg)}</td></tr><tr><td>Überschuss (gedüngt minus Abfuhr und Auswaschung)</td><td class="n">${f0(V.restP)}</td><td class="n">${f0(V.restK)}</td><td class="n">${f0(V.restMg)}</td></tr><tr><td>P in den stehenden Bestand gestreut (zählt ganz)</td><td class="n">+${f0(V.vegP)}</td><td class="n">–</td><td class="n">–</td></tr><tr><td>Angerechnet in kg/ha</td><td class="n"><b>${f0(r.vjP)}</b></td><td class="n"><b>${f0(r.vjK)}</b></td><td class="n"><b>${f0(r.vjMg)}</b></td></tr></tbody></table><p class="note" style="display:block">Kali und Magnesium wirken das ganze Jahr für die laufende Kultur, auch in den stehenden Bestand gestreut. Ins Folgejahr geht davon nur der Überschuss, also Gedüngtes minus Abfuhr. Phosphor vor der Saat genauso. Phosphor, der nach der Saat in den Bestand gestreut wurde, bringt der laufenden Kultur nichts und zählt ganz für die nächste. Auswaschung je Jahr nach DLG-Merkblatt 349 (Tab. 3.1 Kali, 3.2 Magnesium, Ackerland Gehaltsklasse C), abhängig von Bodenart und Niederschlag; Phosphor wird praktisch nicht ausgewaschen. Bodenart und Niederschlag stellst du unter „Schlagdaten“ ein, sie gelten auch für die Folgejahre. Ein Minus im Vorjahr wird nicht aufgeschlagen. Stickstoff und Schwefel werden nicht übertragen, die wandern oder werden ausgewaschen.</p>`})()}`);
  }else if(tab==='p'){
   const M=psmNamen();
   body=`<h3>Spritzungen</h3>
@@ -1274,6 +1290,7 @@ function renderEditor(){
   <details class="stamm" ${STAMM_AUF?'open':''}><summary>Schlagdaten: ${f1(num(s.ha))} ha · ${s.kultur?esc(c.n):'ohne Kultur'} · Erntejahr ${esc(s.jahr)}</summary><div class="form" style="margin-top:10px">
    ${inp('name','Schlagname',s.name,'text')}
    ${inp('ha','Fläche (ha)',s.ha)}
+   ${(()=>{const b=erbeVon(s,'bodenart'),n=erbeVon(s,'nied'),mm=niedAuto();return sl('bodenart','Bodenart',[['',b&&!b.eigen?'wie '+b.jahr+': '+(BODEN.find(x=>x[0]===b.v)||['',''])[1]:'– bitte wählen –'],...BODEN],s.bodenart||'')+sl('nied','Niederschlag im Jahr',[['',n&&!n.eigen?'wie '+n.jahr+': '+(NIED.find(x=>x[0]===String(n.v))||['',''])[1]:mm!=null?'aus Wetterdaten: '+f0(mm)+' mm':'– automatisch (600–750 mm) –'],...NIED],s.nied||'')})()}
    ${(()=>{const pv=pachtVon(s);return inp('pacht','Pacht (€/ha)',s.pacht??'','number',`placeholder="${!pv.eigen&&pv.v?'wie '+esc(pv.jahr)+': '+f0(pv.v)+' €':'leer = Eigentum'}"`)})()}
    ${sl('kultur','Kultur',[['','– noch nicht angebaut –'],...KUL.map(k=>[k.k,k.n])],s.kultur)}
    ${inp('jahr','Erntejahr',s.jahr)}
@@ -2233,7 +2250,7 @@ function renderPlan(){
  ${OFF.length?`<h3 style="margin-top:14px">Noch ohne Kultur für ${PJ}</h3><p class="note" style="display:block;margin-top:0">Wähl hier einfach, was drauf kommt. Der Schlag wird dann für ${PJ} angelegt, mit Fläche, Gehaltsklassen und Vorfrucht aus ${PJ-1}.</p><div class="scroll"><table class="stack"><thead><tr><th>Schlag</th><th class="n">Fläche</th><th>Vorfrucht ${PJ-1}</th><th>Kultur ${PJ}</th></tr></thead><tbody>${OFF.map(([id,x])=>`<tr><td><b>${esc(x.name)}</b></td><td class="n">${f1(num(x.ha))} ha</td><td>${esc(x.kultur?kul(x.kultur).n:'–')}</td><td><select data-plk="${esc(id)}">${kopt('')}</select></td></tr>`).join('')}</tbody></table></div>`:''}
  <h3 style="margin-top:16px">Je Schlag</h3>
  ${R.length?`<div class="scroll"><table class="stack"><thead><tr><th>Schlag</th><th>Kultur</th><th class="n">Ertrag dt/ha</th><th>Gülle geplant</th><th class="n">N kg/ha</th><th class="n">P₂O₅ kg/ha</th><th class="n">K₂O kg/ha</th></tr></thead><tbody>${R.map(o=>o.leer?`<tr><td><b>${esc(o.x.name)}</b></td><td><select data-pkk="${esc(o.id)}">${kopt('')}</select></td><td colspan="5" class="note">Kultur wählen</td></tr>`:`<tr data-pid="${esc(o.id)}"><td><b>${esc(o.x.name)}</b><br><small>${f1(o.ha)} ha</small></td><td>${esc(kul(o.x.kultur).n)}</td><td class="n"><input type="number" step="any" inputmode="decimal" data-pe value="${esc(o.x.ertrag??'')}" style="width:5.5em"></td><td><div style="display:flex;gap:4px;flex-wrap:wrap"><select data-pa style="min-width:8em">${Object.entries(ORGALL()).map(([k,v])=>`<option value="${k}" ${(o.pg?o.pg.a:'rg')===k?'selected':''}>${esc(v[0])}</option>`).join('')}</select><input type="number" step="any" inputmode="decimal" data-pg value="${esc(o.pg?o.pg.m:'')}" placeholder="0" style="width:4.5em" aria-label="Menge je ha"><select data-pz><option value="vor" ${o.pg&&o.pg.imBestand?'':'selected'}>vor der Saat</option><option value="best" ${o.pg&&o.pg.imBestand?'selected':''}>in den Bestand</option></select></div>${o.pg&&num(o.pg.m)?`<small>${f0(num(o.pg.m)*num(o.pg.n))} kg N, davon ${f0(num(o.pg.m)*num(o.pg.n)*num(o.pg.w)/100)} anrechenbar</small>`:''}</td><td class="n">${f0(o.n)}</td><td class="n">${f0(o.p)}${o.r.vjP>0.5?`<br><small>Überhang −${f0(o.r.vjP)}</small>`:''}</td><td class="n">${f0(o.k)}${o.r.vjK>0.5?`<br><small>Überhang −${f0(o.r.vjK)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Für ${PJ} gibt es noch keine Schläge.</div>`}
- <p class="note" style="display:block">Gülle „in den Bestand“ zählt beim Stickstoff für diese Kultur, P und K daraus aber erst für die Folgekultur. Die geplante Gülle wird als Gabe im Schlag gespeichert.</p>
+ <p class="note" style="display:block">Gülle „in den Bestand“ zählt bei Stickstoff, Kali und Magnesium für diese Kultur, der Phosphor daraus erst für die Folgekultur. Die geplante Gülle wird als Gabe im Schlag gespeichert.</p>
  <h3 style="margin-top:16px">Einkauf je Kultur</h3>
  <div class="form" style="margin-bottom:8px"><label>N-Dünger${nSel}</label><label>P-Dünger${pSel}</label><label>K-Dünger${kSel}</label></div>
  ${Object.keys(G).length?`<div class="scroll"><table class="stack"><thead><tr><th>Kultur</th><th class="n">Fläche</th><th class="n">N</th><th class="n">P₂O₅</th><th class="n">K₂O</th><th class="n">Kosten</th></tr></thead><tbody>${Object.entries(G).sort((a,b)=>b[1].ha-a[1].ha).map(([c,g])=>zeile(`${esc(c)} <small>(${g.sl} ${g.sl===1?'Schlag':'Schläge'})</small>`,g)).join('')}${zeile('<b>Zusammen</b>',sumG,true)}</tbody></table></div>
