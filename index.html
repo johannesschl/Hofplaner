@@ -221,6 +221,21 @@ header{position:sticky;top:0;z-index:40}#nav{top:var(--hh,0px)}
 .bbgrid button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;min-height:0;font-weight:400;font-size:12px;line-height:1.2;background:#fff}
 .bbgrid button b{font-size:15px}
 .bbgrid button[aria-pressed=true]{outline:3px solid var(--pos,#2f7d32)}
+@media(max-width:700px){
+ .tools{align-items:stretch}
+ .tools>button,.tools>.go,.tools>label.knopf{min-height:48px}
+ .unten .tools>button{width:100%;height:100%}
+ .abschn-in>button,.abschn-in>.go,#lagerSeite .abschn-in button[data-la$="auf"],#lagerSeite .abschn-in button[data-la$="neu"]{display:flex;align-items:center;justify-content:center;width:100%;margin:8px 0 0!important;min-height:48px}
+ .org .x,.lrow>.del,.lrow>.x.del{grid-column:auto;justify-self:end;align-self:end;width:48px;min-height:44px}
+ .fotos>button{min-height:44px;padding:0 14px}
+ .mmtab thead{display:none}.mmtab table,.mmtab tbody{display:block}.mmtab tr{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:4px 8px;padding:10px 0;border-bottom:1px solid var(--line)}.mmtab td{display:block;border:0;padding:0;text-align:left!important}.mmtab td:nth-child(3){grid-column:1/-1;grid-row:3}.mmtab td:nth-child(5){grid-column:2;grid-row:1}.mmtab td:nth-child(2),.mmtab td:nth-child(4){grid-column:1;font-size:13px;color:var(--mute)}
+ .chips .chip{font-size:14px;min-height:40px;padding:0 10px;hyphens:none;-webkit-hyphens:none}
+ .chips{gap:6px}
+ .unten .tools #probeBtn{grid-column:1/-1}
+ .psfrow{grid-template-columns:28px minmax(0,1fr) auto}.psfrow>button{grid-column:1/-1;width:100%;min-height:44px}
+ .top .jahr select{min-height:44px}
+ button,select,input{font-size:16px}
+}
 </style>
 <script>/* Eigenständige Version (GitHub Pages): Speicher auf dem Gerät statt Claude */
 (()=>{if(window.claude)return;window.__lokal=true;
@@ -287,7 +302,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
   <div id="liste"></div>
   <div class="unten">
    <details class="abschn" data-det="kpi"><summary>Zahlen für den Betrieb</summary><div class="abschn-in"><div class="kpis" id="kpis"></div></div></details>
-   <div class="tools" style="margin-top:14px"><button class="go" id="neu">+ Neuer Schlag</button><button id="impBtn">Flächen importieren</button><input type="file" id="impFile" accept=".zip,.csv,.dbf,.txt" hidden><button id="exp">Export</button><button id="sichExp">Sicherung speichern</button><button id="sichImp">Sicherung einlesen</button><input type="file" id="sichFile" accept=".json,application/json" hidden></div><div id="sichBox"></div>
+   <div class="tools" style="margin-top:14px"><button class="go" id="neu">+ Neuer Schlag</button><button id="impBtn">Flächen importieren</button><input type="file" id="impFile" accept=".zip,.csv,.dbf,.txt" hidden><button id="exp">Export</button><button id="sichExp">Sicherung speichern</button><button id="sichImp">Sicherung einlesen</button><button id="probeBtn">Probeschläge laden</button><input type="file" id="sichFile" accept=".json,application/json" hidden></div><div id="sichBox"></div>
    <h3 style="margin-top:22px">Für den ganzen Betrieb</h3>
    <div class="tools"><button data-goto="plan">Düngeeinkauf planen</button><button data-goto="ertrag">Erträge und DB vergleichen</button><button data-goto="dung">Dünger, Preise und 170-kg-Grenze</button><button data-goto="preis">Düngerpreise vergleichen</button><button data-goto="psm">Spritzungen für mehrere Schläge</button><button data-goto="masch">Maschinen und Kombinationen</button></div>
   </div>
@@ -798,7 +813,7 @@ function renderJahre(){
  $('#jahr').innerHTML=[...ys].sort().map(y=>`<option ${y===+jahr?'selected':''}>${y}</option>`).join('');
 }
 
-function renderAll(){
+function renderAll(){try{probeKnopf()}catch(e){}
  renderJahre();try{renderMeldungen()}catch(e){}
  const L=listJ();let ha=0,d1=0,d2=0,nM=0;
  const R=L.map(([id,s])=>{const r=calc(s),h=num(s.ha);ha+=h;if(s.kultur){d1+=r.db1*h;d2+=r.db2*h;nM+=r.minN*h}return [id,s,r]});
@@ -2271,6 +2286,18 @@ async function sichEinlesen(){const A=SICH;if(!A||!col)return;const m=t=>{const 
   SICH=null;$('#sichBox').innerHTML='';status(`Sicherung eingelesen${fehl?', '+fehl+' Fotos gingen nicht':''}`);
  }catch(e){m('Einlesen fehlgeschlagen: '+(e&&e.message||e))}}
 $('#sichExp').onclick=()=>sichExport();
+function probeKnopf(){const b=$('#probeBtn');if(b)b.textContent=Object.values(S).some(x=>x.probe)?'Probeschläge entfernen':'Probeschläge laden'}
+$('#probeBtn').onclick=()=>{const P0=Object.entries(S).filter(([,x])=>x.probe);
+ if(P0.length){const b=$('#probeBtn');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Wirklich entfernen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;probeKnopf()}},4000);return}delete b.dataset.sure;
+  for(const [id] of P0){delete S[id];if(col)db.doc(col+'/'+id).delete().catch(()=>{})}sel=null;renderAll();probeKnopf();status('Probeschläge entfernt, deine eigenen Schläge sind unverändert');return}
+ const J=+jahr,V=J-1,mk=o=>{const c=kul(o.kultur);return neuSchlag(Object.assign({ertrag:c.ref,preis:c.preis,k:{saat:c.saat,psm:c.psm,org:0,tr:c.tr,vers:15,sonst:0,masch:250,lohn:0}},o,{probe:true}))};
+ const L=[mk({name:'Probe Hofacker',jahr:J,ha:12.4,kultur:'wwab',ertrag:85,nmin:42,pacht:350,sorte:'Probe-Sorte',saatDat:V+'-10-08',saatMenge:160,min:[{d:'kas',m:250,dat:J+'-03-15',g:'probe1'}],org:[{a:'rg',m:20,n:4,p:1.7,k:5.5,w:60,dat:J+'-03-01'}],psm:[{mittel:'Probe-Fungizid',m:1,dat:J+'-05-10',gegen:'Septoria',preis:30}]}),
+  mk({name:'Probe Bergfeld',jahr:J,ha:8,kultur:'wra',ertrag:42,nmin:25,saatDat:V+'-08-25',saatMenge:3,min:[{d:'kas',m:200,dat:J+'-03-05',g:'probe2'}]}),
+  mk({name:'Probe Wiesengrund',jahr:J,ha:5.5,kultur:'wg',ertrag:75,nmin:35,pacht:280,saatDat:V+'-09-25',saatMenge:150}),
+  mk({name:'Probe Hofacker',jahr:V,ha:12.4,kultur:'wra',ertrag:42,ernteIst:45,pacht:350}),
+  mk({name:'Probe Bergfeld',jahr:V,ha:8,kultur:'wwab',ertrag:85,ernteIst:81}),
+  mk({name:'Probe Wiesengrund',jahr:V,ha:5.5,kultur:'wwab',ertrag:85,ernteIst:88,pacht:280})];
+ L.forEach((x,i)=>{const id='probe'+Date.now().toString(36)+i;S[id]=x;save(id)});sel=null;renderAll();probeKnopf();status(`6 Probeschläge angelegt (${V} und ${J}), alle Namen beginnen mit „Probe“. Mit demselben Knopf entfernst du sie wieder.`)};
 $('#sichImp').onclick=()=>$('#sichFile').click();
 $('#sichFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const A=JSON.parse(await f.text());if(A.app!=='ackerschlag'||!A.docs)throw new Error('Das ist keine Ackerschlag-Sicherung.');SICH=A;$('#sichBox').innerHTML=sichBoxHTML();$('#sichBox').scrollIntoView({block:'center'})}catch(err){status('Datei passt nicht: '+(err&&err.message||err))}};
 $('#sichBox').addEventListener('click',e=>{const b=e.target.closest('[data-sich]');if(!b)return;if(b.dataset.sich==='weg'){SICH=null;$('#sichBox').innerHTML='';return}b.disabled=true;sichEinlesen()});
@@ -2845,7 +2872,7 @@ function neuDuengerHTML(){const v=k=>esc(NEUD[k]??''),z=(k,l)=>`<label>${l}<inpu
  ${NEUD.einheit==='l'?z('dichte','Dichte kg/l'):''}${NAE.map(([k,l])=>z(k,'% '+l)).join('')}${z('preis',NEUD.einheit==='l'?'€/100 l':'€/dt')}</div>
  <div class="tools"><button class="go" data-la="ndok">Speichern</button><button data-la="ndzu">Abbrechen</button></div></div>${liste}`}
 function neuMittelHTML(){const v=k=>esc(NEUM[k]??''),L=P.mittel||[];
- const liste=L.length?`<h3 style="margin-top:14px">Meine Mittel</h3>`+tabelle(L.map((x,i)=>`<tr data-mi2="${i}"><td><b>${esc(x.name)}</b></td><td>${esc(x.wirk||'')}</td><td>${artChips('data-mart',mArten(x))}</td><td class="n">${num(x.preis)?esc(String(x.preis).replace('.',','))+' €/'+esc(x.einh||'l'):''}</td><td><button class="del" data-la="nmdel" aria-label="Mittel löschen">✕</button></td></tr>`).join(''),['Mittel','Wirkstoff','Art','Preis','']):'';
+ const liste=L.length?`<h3 style="margin-top:14px">Meine Mittel</h3><div class="mmtab">`+tabelle(L.map((x,i)=>`<tr data-mi2="${i}"><td><b>${esc(x.name)}</b></td><td>${esc(x.wirk||'')}</td><td>${artChips('data-mart',mArten(x))}</td><td class="n">${num(x.preis)?esc(String(x.preis).replace('.',','))+' €/'+esc(x.einh||'l'):''}</td><td><button class="del" data-la="nmdel" aria-label="Mittel löschen">✕</button></td></tr>`).join(''),['Mittel','Wirkstoff','Art','Preis',''])+'</div>':'';
  if(!NEU_AUF.m)return `<button class="go" data-la="nmauf" style="margin-left:8px">+ Neues Mittel anlegen</button>${liste}`;
  return `<div class="neuprod lneu"><h3>Neues Mittel anlegen</h3><p class="note" style="display:block">Wird gespeichert und steht danach bei Spritzungen und im Lager zur Auswahl.</p>
  <div class="npgrid"><label class="npname">Name<input data-nm="name" value="${v('name')}" placeholder="z. B. Input Classic"></label><label class="npname">Wirkstoff(e)<input data-nm="wirk" value="${v('wirk')}" placeholder="z. B. Prothioconazol 160 g/l + Spiroxamine 300 g/l"></label>
